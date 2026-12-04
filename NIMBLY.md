@@ -1065,12 +1065,15 @@ Outputs a variable's value with quotes HTML-escaped (`"` → `&quot;`, `'` → `
 ```
 
 #### `[#collect-script path#]`
-Defers a script include to be rendered together at the end of the page, avoiding duplicates. Call without arguments to render all collected scripts.
+Defers a template to be rendered together at the end of the page, after `app.js` and before Alpine starts, avoiding duplicates. The path is a template file on disk, not a URL: put the `<script>` tag in that template. Call without arguments to render all collected scripts; the page shell already does this.
 
 ```
-[#collect-script [#base-url#]/ext/static/chart.js#]
-...
-[#collect-script#]   ← renders all collected scripts here
+[#collect-script [#base-path#]ext/tpl/chart/scripts.tpl#]
+```
+
+`ext/tpl/chart/scripts.tpl`:
+```html
+<script src="[#base-url#]/ext/static/chart.js?v=[#app-modified#]"></script>
 ```
 
 #### `[#is-dev-env#]`
