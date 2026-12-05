@@ -29,7 +29,6 @@ function agent_chat_widget(nimblybar_side) {
             } catch (error) { return null; }
         })(),
         dragging: false,
-        dragged: false,
         view: { width: window.innerWidth, height: window.innerHeight },
         get team_names() { return Object.values(this.team).join(", "); },
         init() {
@@ -116,6 +115,9 @@ function agent_chat_widget(nimblybar_side) {
         },
         drag_start(event) {
             if (event.button !== 0 || this.phone && this.open) return;
+            // A press that is released without moving opens the chat; one that moves only moves the button.
+            // (The click event is left to the keyboard: browsers differ in whether a drag still ends in a click.)
+            event.preventDefault();
             const button = this.$refs.button;
             const start = button.getBoundingClientRect();
             const dx = event.clientX - start.left;
@@ -126,15 +128,16 @@ function agent_chat_widget(nimblybar_side) {
                 this.dragging = true;
                 this.place = { x: (ev.clientX - dx) / this.view.width, y: (ev.clientY - dy) / this.view.height };
             };
-            const up = () => {
+            const up = (ev) => {
                 button.removeEventListener("pointermove", move);
                 button.removeEventListener("pointerup", up);
                 button.removeEventListener("pointercancel", up);
                 if (this.dragging) {
                     this.dragging = false;
-                    this.dragged = true; // the click that follows the drop does not open the chat
                     const rect = this.button_rect();
                     this.save_place({ x: rect.left / this.view.width, y: rect.top / this.view.height });
+                } else if (ev.type === "pointerup") {
+                    this.toggle();
                 }
             };
             button.setPointerCapture(event.pointerId);
