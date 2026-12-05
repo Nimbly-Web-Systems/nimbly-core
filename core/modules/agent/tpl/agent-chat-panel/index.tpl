@@ -88,7 +88,7 @@
 
     <button type="button" class="btn btn-circle btn-primary btn-lg relative touch-none shadow-lg" :class="[open && 'max-md:hidden', dragging && 'cursor-grabbing']" x-ref="button"
         @pointerdown="drag_start($event)" @click="$event.detail === 0 && toggle()" @keydown="move_by_key($event)"
-        aria-label="[#text Talk with Nimbly#]" title="[#text Talk with Nimbly#] · [#text drag to move#]" :aria-expanded="open">
+        aria-label="[#text Talk with Nimbly#]" :aria-expanded="open">
         <svg xmlns="http://www.w3.org/2000/svg" class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4-.83L3 20l1.4-3.72A7.6 7.6 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
         <span x-show="unread && !open" class="absolute right-0 top-0 flex size-3.5 translate-x-1/4 -translate-y-1/4" aria-label="[#text New reply#]">
             <span class="absolute inline-flex size-full animate-ping rounded-full bg-error opacity-75"></span>
