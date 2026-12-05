@@ -67,12 +67,13 @@ function agent_chat_widget(nimblybar_side) {
                 sessionStorage.setItem("agent_chat", JSON.stringify({ open: this.open, uuid: this.conversation?.uuid || "" }));
             } catch (error) {}
         },
+        // An object, not a string: a style string would replace the display: none that x-show sets.
         panel_style() {
-            if (this.phone) return this.visible ? `top: ${this.visible.top}px; height: ${this.visible.height}px` : "";
+            if (this.phone) return this.visible ? { top: `${this.visible.top}px`, height: `${this.visible.height}px` } : { top: "", height: "", maxHeight: "" };
             // The panel never runs off the screen, wherever the button sits.
             const button = this.button_rect();
             const room = this.opens_down() ? this.view.height - button.bottom : button.top;
-            return `max-height: ${Math.max(240, room - 80)}px`;
+            return { top: "", height: "", maxHeight: `${Math.max(240, room - 80)}px` };
         },
         /* Placement: drag the button out of the way of the page; the panel opens towards the room left. */
         area() {
@@ -94,9 +95,9 @@ function agent_chat_widget(nimblybar_side) {
             return { left, top, right: left + size, bottom: top + size };
         },
         place_style() {
-            if (!this.place) return "";
+            if (!this.place) return { left: "", top: "", right: "", bottom: "" };
             const rect = this.button_rect();
-            return `left: ${rect.left}px; top: ${rect.top}px; right: auto; bottom: auto`;
+            return { left: `${rect.left}px`, top: `${rect.top}px`, right: "auto", bottom: "auto" };
         },
         opens_left() {
             if (!this.place) return this.side === "left";
