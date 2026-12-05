@@ -63,7 +63,10 @@ function nb_page_actions_dock(root) {
   const area = () => {
     const body = getComputedStyle(document.body);
     const chat = document.querySelector('#agent-chat > button');
-    const chat_rect = chat ? chat.getBoundingClientRect() : null;
+    const found = chat ? chat.getBoundingClientRect() : null;
+    // the chat button only claims a corner while it sits in one (it can be dragged elsewhere)
+    const chat_rect = found && found.bottom > window.innerHeight - 140
+      && (found.left < 160 || found.right > window.innerWidth - 160) ? found : null;
     return {
       left: parseFloat(body.paddingLeft) || 0,
       right: window.innerWidth - (parseFloat(body.paddingRight) || 0),
@@ -145,6 +148,7 @@ function nb_page_actions_dock(root) {
 
   apply();
   window.addEventListener('resize', apply);
+  window.addEventListener('nb:chat-moved', () => requestAnimationFrame(apply));
   // the Nimbly bar changes the body padding when it collapses or switches to mobile
   new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
 

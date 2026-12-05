@@ -2855,7 +2855,10 @@ An agent can extend another and stay inside one application. `extends` takes the
 ##### Team chat
 
 Logged-in users get a team chat button (`[#agent-chat-widget#]` in the Core
-HTML layout) when at least one agent is available to them. A conversation
+HTML layout) when at least one agent is available to them. The button can be
+dragged anywhere (or moved to a corner with the arrow keys) when it covers part
+of the page; each browser remembers the place, and the chat opens towards the
+side with the most room. A conversation
 belongs to one user and includes their whole team. A message goes to the
 agents named with `@<id>` or `@<name>`, otherwise to the agent most recently
 involved, otherwise to Nimbly; each addressed agent answers through one run of

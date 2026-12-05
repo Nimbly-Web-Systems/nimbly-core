@@ -39,10 +39,6 @@
 </script>
 
 <style>
-    body.nb-bar-layout {
-        transition: padding-left 200ms ease-in-out, padding-right 200ms ease-in-out, padding-bottom 200ms ease-in-out;
-    }
-
     @media (min-width: 768px) {
         #nb-bar.nb-bar-left {
             left: 0;

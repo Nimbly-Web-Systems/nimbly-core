@@ -21,6 +21,16 @@ function agent_chat_widget(nimblybar_side) {
         phone: false,
         visible: null,
         fit: null,
+        // Where the button was dragged to, as fractions of the window (remembered per browser); null: its corner.
+        place: (() => {
+            try {
+                const saved = JSON.parse(localStorage.getItem("nb_chat_place") || "null");
+                return saved && typeof saved.x === "number" && typeof saved.y === "number" ? saved : null;
+            } catch (error) { return null; }
+        })(),
+        dragging: false,
+        dragged: false,
+        view: { width: window.innerWidth, height: window.innerHeight },
         get team_names() { return Object.values(this.team).join(", "); },
         init() {
             // On a phone the chat fills the part of the screen the keyboard leaves free.
@@ -40,6 +50,7 @@ function agent_chat_widget(nimblybar_side) {
                 this.fit();
             }
             this.lock_page();
+            window.addEventListener("resize", () => { this.view = { width: window.innerWidth, height: window.innerHeight }; });
             // A closed chat starts slow; activity speeds it up.
             this.delay = this.open ? 2000 : 64000;
             document.addEventListener("visibilitychange", () => {
@@ -58,7 +69,89 @@ function agent_chat_widget(nimblybar_side) {
             } catch (error) {}
         },
         panel_style() {
-            return this.phone && this.visible ? `top: ${this.visible.top}px; height: ${this.visible.height}px` : "";
+            if (this.phone) return this.visible ? `top: ${this.visible.top}px; height: ${this.visible.height}px` : "";
+            // The panel never runs off the screen, wherever the button sits.
+            const button = this.button_rect();
+            const room = this.opens_down() ? this.view.height - button.bottom : button.top;
+            return `max-height: ${Math.max(240, room - 80)}px`;
+        },
+        /* Placement: drag the button out of the way of the page; the panel opens towards the room left. */
+        area() {
+            // Never under the Nimbly bar (it pads the body on its side).
+            const body = getComputedStyle(document.body);
+            return {
+                left: (parseFloat(body.paddingLeft) || 0) + 8,
+                right: this.view.width - (parseFloat(body.paddingRight) || 0) - 8,
+                bottom: this.view.height - (parseFloat(body.paddingBottom) || 0) - 8,
+            };
+        },
+        button_size() { return this.$refs.button?.offsetWidth || 64; },
+        button_rect() {
+            if (!this.place) return this.$refs.button?.getBoundingClientRect() || { top: 0, bottom: 0, left: 0 };
+            const size = this.button_size();
+            const a = this.area();
+            const left = Math.max(a.left, Math.min(this.place.x * this.view.width, a.right - size));
+            const top = Math.max(8, Math.min(this.place.y * this.view.height, a.bottom - size));
+            return { left, top, right: left + size, bottom: top + size };
+        },
+        place_style() {
+            if (!this.place) return "";
+            const rect = this.button_rect();
+            return `left: ${rect.left}px; top: ${rect.top}px; right: auto; bottom: auto`;
+        },
+        opens_left() {
+            if (!this.place) return this.side === "left";
+            const rect = this.button_rect();
+            return rect.left + this.button_size() / 2 < this.view.width / 2;
+        },
+        opens_down() {
+            if (!this.place) return false;
+            const rect = this.button_rect();
+            return this.view.height - rect.bottom > rect.top;
+        },
+        save_place(place) {
+            this.place = place;
+            try { localStorage.setItem("nb_chat_place", JSON.stringify(place)); } catch (error) {}
+            window.dispatchEvent(new CustomEvent("nb:chat-moved"));
+        },
+        drag_start(event) {
+            if (event.button !== 0 || this.phone && this.open) return;
+            const button = this.$refs.button;
+            const start = button.getBoundingClientRect();
+            const dx = event.clientX - start.left;
+            const dy = event.clientY - start.top;
+            const move = (ev) => {
+                // A press that hardly moves is a click.
+                if (!this.dragging && Math.hypot(ev.clientX - event.clientX, ev.clientY - event.clientY) < 6) return;
+                this.dragging = true;
+                this.place = { x: (ev.clientX - dx) / this.view.width, y: (ev.clientY - dy) / this.view.height };
+            };
+            const up = () => {
+                button.removeEventListener("pointermove", move);
+                button.removeEventListener("pointerup", up);
+                button.removeEventListener("pointercancel", up);
+                if (this.dragging) {
+                    this.dragging = false;
+                    this.dragged = true; // the click that follows the drop does not open the chat
+                    const rect = this.button_rect();
+                    this.save_place({ x: rect.left / this.view.width, y: rect.top / this.view.height });
+                }
+            };
+            button.setPointerCapture(event.pointerId);
+            button.addEventListener("pointermove", move);
+            button.addEventListener("pointerup", up);
+            button.addEventListener("pointercancel", up);
+        },
+        // Keyboard: arrow keys move the button to another corner.
+        move_by_key(event) {
+            const keys = { ArrowUp: [null, 0], ArrowDown: [null, 1], ArrowLeft: [0, null], ArrowRight: [1, null] };
+            if (!keys[event.key]) return;
+            event.preventDefault();
+            const rect = this.button_rect();
+            const [h, v] = keys[event.key];
+            const at_right = h === null ? rect.left + this.button_size() / 2 >= this.view.width / 2 : h === 1;
+            const at_bottom = v === null ? rect.top + this.button_size() / 2 >= this.view.height / 2 : v === 1;
+            this.save_place({ x: at_right ? 1 : 0, y: at_bottom ? 1 : 0 });
         },
         lock_page() {
             document.documentElement.classList.toggle("overflow-hidden", this.open && this.phone);
