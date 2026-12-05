@@ -818,13 +818,14 @@ This pattern requires the user module to be active (loaded automatically).
 [#get-img-html [#record.main_img#] sizes="sm-100,md-50,lg-33"#]
 ```
 
-**`sizes` param** — comma-separated breakpoint-percentage pairs. Each token is `breakpoint-vw` where `vw` is the percentage of viewport width the image occupies at that breakpoint and above. Omitted breakpoints fall back to `100vw`.
+**`sizes` param** — comma-separated breakpoint-percentage pairs. Each token is `breakpoint-vw` where `vw` is the percentage of viewport width the image occupies at that breakpoint and above (`sm` 640px, `md` 768px, `lg` 1024px). `xs-vw` sets the width below `sm`, which is otherwise `100vw`. Add `auto` for a lazy image whose width the layout decides (grids, cards): browsers that support it use the width the image really gets, others the list.
 
 | Example | Meaning |
 |---|---|
-| `sm-100,md-50` | Full width on mobile, half on md+ |
-| `sm-100,md-33` | Full width on mobile, one-third on md+ |
-| `sm-100,md-50,lg-25` | Full → half → quarter |
+| `md-50` | Full width on phones, half on md+ |
+| `md-33` | Full width on phones, one-third on md+ |
+| `md-50,lg-25` | Full → half → quarter |
+| `auto,xs-50,lg-25` | The real width; otherwise half on phones, a quarter on lg+ |
 
 **`mode` param** — controls how the image is sized server-side:
 

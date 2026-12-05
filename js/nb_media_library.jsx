@@ -46,12 +46,15 @@ var nb_media_library = {
     allowed_types: [],
     page: [],
     init() {
-        this.fetch_media();
-        if (typeof nb_modal_insert_media !== 'undefined' && nb_modal_insert_media) {
-            window.nb.media_modal.el = nb_modal_insert_media;
+        const modal = this.$el.closest('#nb-modal-insert-media');
+        if (modal) {
+            window.nb.media_modal.el = modal;
             window.nb.media_alpine = this;
-            nb_modal_insert_media.addEventListener('nb:modal:show', this.handle_modal_show);
+            // The picker is on every page for editors: its files load the first time it opens, not with the page
+            modal.addEventListener('nb:modal:show', () => this.fetch_media(), { once: true });
+            return;
         }
+        this.fetch_media();
     },
     fetch_media() {
         nb.api.get(nb.base_url + "/api/v1/.files_meta").then((files_meta_data) => {

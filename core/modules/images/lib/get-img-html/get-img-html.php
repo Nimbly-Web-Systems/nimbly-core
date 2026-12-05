@@ -52,22 +52,37 @@ function get_img_html_sc($params)
 
     $resp_sizes = explode(',', (string)get_param_value($params, 'sizes', ''));
     $resp_size_list = ['100vw'];
+    $auto = false;
     foreach ($resp_sizes as $resp_size) {
+        $resp_size = strtolower(trim($resp_size));
+        // auto: the browser takes the width the lazy image really gets on the page; the list is the fallback
+        if ($resp_size === 'auto') {
+            $auto = true;
+            continue;
+        }
         $set = explode('-', $resp_size);
         if (count($set) !== 2) {
             continue;
         }
-        $bp = strtolower(trim($set[0]));
+        $bp = trim($set[0]);
+        $vw = trim($set[1]);
+        // xs: the smallest screens, below sm
+        if ($bp === 'xs') {
+            $resp_size_list[count($resp_size_list) - 1] = $vw . 'vw';
+            continue;
+        }
         if (!isset($tw_breakpoints[$bp])) {
             continue;
         }
-        $vw = strtolower(trim($set[1]));
         array_unshift($resp_size_list, sprintf('(min-width: %dpx) %svw', $tw_breakpoints[$bp], $vw));
+    }
+    $lazy = get_param_value($params, 'lazy', 1);
+    if ($auto && !empty($lazy)) {
+        array_unshift($resp_size_list, 'auto');
     }
     $class = get_param_value($params, 'class', 'w-full');
     set_variable('img-class', $class);
     set_variable('img-sizes', join(', ', $resp_size_list));
-    $lazy = get_param_value($params, 'lazy', 1);
     set_variable('lazy-loading', empty($lazy)? '' : ' loading="lazy" ');
     // Without alt a screen reader announces the file URL; empty marks the image decorative.
     set_variable('img-alt', htmlspecialchars((string)get_param_value($params, 'alt', ''), ENT_QUOTES, 'UTF-8'));
