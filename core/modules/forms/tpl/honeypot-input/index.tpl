@@ -20,9 +20,9 @@
 (function () {
     const el = document.getElementById('[#honeypot.field_name#]-field');
     if (el) {
-        el.style.position = 'absolute';
-        el.style.left = '-9999px';
-        el.style.opacity = '0';
+        // Hidden in place (clipped to nothing), not moved far off-screen: an offset field widens the page
+        // as soon as the form sits in a mirrored or transformed container, such as the back of a flip card
+        el.style.cssText += ';position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none';
 
         window.setTimeout(function () {
             const input = el.querySelector('input');
