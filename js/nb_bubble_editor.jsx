@@ -895,11 +895,20 @@ nb_bubble_editor.update_preview = function () {
     }
 }
 
+// a modal dialog sits in the top layer, above the whole body: a floating bar for a field inside one goes inside it too
+nb_bubble_editor.attach = function (el, ed) {
+    const host = (ed && ed.closest('dialog[open]')) || document.body;
+    if (el.parentNode !== host) {
+        host.appendChild(el);
+    }
+}
+
 nb_bubble_editor.show_preview = function (link, ed, caret) {
     const el = nb_bubble_editor.get_preview();
     if (!el) {
         return;
     }
+    nb_bubble_editor.attach(el, ed);
     const pv = nb_bubble_editor.preview;
     clearTimeout(pv.timer);
     pv.link = link;
@@ -1082,6 +1091,7 @@ nb_bubble_editor.position = function () {
     if (!tb || !range) {
         return;
     }
+    nb_bubble_editor.attach(tb, nb_bubble_editor.current);
     let rect = range.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0 && range.getClientRects().length > 0) {
         rect = range.getClientRects()[0];

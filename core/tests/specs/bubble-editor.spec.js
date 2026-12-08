@@ -397,6 +397,16 @@ test('field bar shows configured buttons and save for inline editing', async ({ 
   await expect(save).toBeDisabled();
 });
 
+test('a field in a modal dialog gets its bars inside the dialog, above the page', async ({ page }) => {
+  await inline_page(page, `<dialog><div data-nb-edit="pages.p1.body.en" data-nb-edit-options='{"buttons":"bold"}'><p>Hello world</p></div></dialog>`);
+  await page.evaluate(() => document.querySelector('dialog').showModal());
+  await page.locator('[data-nb-edit] p').click();
+  await expect(bar(page)).toBeVisible();
+  await select_text(page, 'world');
+  await expect(toolbar(page)).toBeVisible();
+  expect(await page.evaluate(() => ['.nb-field-bar', '.nb-bubble-toolbar'].map((s) => document.querySelector(s).parentElement.tagName))).toEqual(['DIALOG', 'DIALOG']);
+});
+
 test('bold from the bar applies to what is typed next', async ({ page }) => {
   await inline_page(page, `<div data-nb-edit="pages.p1.body.en" data-nb-edit-options='{"buttons":"bold"}'><p>Hello</p></div>`);
   await page.locator('[data-nb-edit] p').click();

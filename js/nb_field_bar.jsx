@@ -310,6 +310,7 @@ nb_field_bar.position = function () {
         nb_field_bar.hide();
         return;
     }
+    window.nb.bubble_editor.attach(bar, ed);
     const gap = 6;
     const rect = ed.getBoundingClientRect();
     const h = bar.offsetHeight;
