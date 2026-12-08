@@ -48,12 +48,15 @@
 
 /* inline editing */
 
+/* A light tint laid over the element's own background, never replacing it: an orange band stays orange */
 [contenteditable="true"] {
-  @apply bg-clight/20 focus:outline-none;
+  background-image: linear-gradient(--alpha(theme(colors.clight) / 20%), --alpha(theme(colors.clight) / 20%));
+  @apply focus:outline-none;
 }
 
 form [data-nb-edit] {
   @apply rounded border border-neutral-300 bg-white px-3 py-3;
+  background-image: none;
   @apply outline-none outline-offset-0 min-h-[41px] transition-all duration-200 ease-linear;
 }
 
