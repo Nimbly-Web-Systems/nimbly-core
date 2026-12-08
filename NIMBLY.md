@@ -1635,7 +1635,7 @@ Every create, update and delete of a record by a logged-in user, an API user or 
 
 In the admin:
 
-- The action panel beside a record shows its latest changes; a record without changes says so. The block appears wherever a screen renders `[#resource-record-actions#]`.
+- The action panel beside a record shows its latest changes; a record without changes says so. The block appears wherever a screen renders `[#resource-record-actions#]`. A resource adds its own entries to the panel: see Record actions.
 - `/nb-admin/<resource>/<uuid>/history` lists every change of one record with the fields it touched. **Restore** puts the record back as it was before that change: the whole record is replaced, and the restore is itself a change in the list. **Clear history** removes the earlier versions of the record for good.
 - `/nb-admin/<resource>/history`, linked from the resource overview, lists the latest 500 changes of the whole resource, with search and a filter for deleted records. A deleted record can be restored there, or removed for good with **Delete permanently**; **Empty** does that for all deleted records of the resource.
 
@@ -1648,6 +1648,47 @@ History is stored under `ext/data/.state/.history/<resource>/<uuid>/`, outside G
 `history` in `.meta` turns it on or off for one resource. Without it, regular resources keep history; `users` (password hashes and tokens) and hidden resources do not, except `.content`, `.config` and `.navigation`.
 
 In PHP (`load_library('history')`): `history_list($resource, $uuid)`, `history_resource_list($resource)`, `history_deleted($resource)`, `history_restore($resource, $uuid, $id)`, `history_forget($resource, $uuid)`.
+
+### Record actions (the action panel)
+
+The admin record screens (add, edit and view) have a panel beside the form, rendered by `[#resource-record-actions#]`. Core puts the record's history there, and for users the API access switch. A resource adds its own entries with `record_actions` in its `.meta`:
+
+```json
+"record_actions": [
+  {"template": "wish-moderate-actions", "scope": "view,edit", "feature": "edit-wishes"}
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `template` | the template to render (lowercase, digits and dashes); a template that is missing or renders nothing adds nothing |
+| `scope` | `add`, `edit`, `view`, or several separated by commas; default `edit` |
+| `feature` | shown only to users with this feature; default everyone who sees the screen |
+
+The template runs with the record's `uuid` and the entry itself as `record_action.*`, so extra keys in the entry reach the template. What the record holds is read by a small shortcode in the module's `lib/` that sets variables (`[#proposal-actions [#get uuid#]#]` sets `proposal_action.*`); `[#if#]` then decides what shows. A link or download is a plain `<a>` with `[#btn-class-secondary#]`.
+
+An action that changes the record calls the API from the page with `nb.api`, which uses the signed-in user's session and permissions, so no route or handler is needed. Example: approve or reject a wish while it is pending.
+
+```text
+ext/data/wishes/.meta                   "record_actions": [{"template": "wish-moderate-actions", "scope": "view,edit", "feature": "edit-wishes"}]
+ext/modules/wishes/lib/wish-actions.php wish_actions_sc(): sets wish_action.uuid and wish_action.status
+ext/tpl/wish-moderate-actions/index.tpl [#wish-actions [#get uuid#]#]
+                                        [#if wish_action.status=pending tpl=wish-moderate-buttons#]
+```
+
+```html
+<!-- ext/tpl/wish-moderate-buttons/index.tpl -->
+<div class="flex flex-col gap-2" x-data="{ busy: false, async decide(status) {
+        this.busy = true;
+        const r = await nb.api.put(nb.base_url + '/api/v1/wishes/[#get wish_action.uuid#]', { status });
+        r && r.success ? location.reload() : this.busy = false;
+    } }">
+    <button type="button" class="btn btn-success w-full" :disabled="busy" @click="decide('approved')">[#text Approve#]</button>
+    <button type="button" class="btn btn-error btn-outline w-full" :disabled="busy" @click="decide('rejected')">[#text Reject#]</button>
+</div>
+```
+
+`PUT` changes only the fields it sends, and the change is kept in the record's history like a save in the form.
 
 ### Data caching
 
