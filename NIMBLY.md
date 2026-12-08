@@ -3554,6 +3554,8 @@ For inline image replacement, use `data-nb-edit-img` on the image wrapper:
 
 Both attributes only activate for logged-in admins. The value format is `resource.uuid.field`.
 
+An editable field may sit inside a `<dialog>` opened with `showModal()` (a privacy statement, for example): its toolbar and field bar open inside that dialog, so they stay above the page's top layer.
+
 **Editors get formatting.** Inline-editable page text gives editors formatting by default: body text gets the rich set (headings, lists, quote, links, and media where the section can hold images or video); labels and titles get `bold,italic,anchor`. `"plain": true` (no toolbar, `[#get-html field plain#]` on output) is only for text where markup cannot work: a button label or card that sits inside an `<a>`, a record name used as an identifier, a page title that also feeds `<title>`.
 
 **The host element follows the content.** Formatted text goes in a `<div>` host, never in a `<p>`: a `<p>` cannot hold paragraphs, lists, headings or media, and Enter inside a `<p>` host nests `<p>` elements. Only plain text may live in a `<p>`. A heading (`<h1>`–`<h6>`) or inline element (`<span>`, `<strong>`) may be a host with inline formatting only (`bold,italic,anchor`). Give a rich `<div>` host `prose prose-slate max-w-none` (plus `prose-invert` on a dark background) so headings, lists and paragraph spacing are styled:
