@@ -833,12 +833,27 @@ This pattern requires the user module to be active (loaded automatically).
 |---|---|---|
 | `w` (default) | `480w` | Resized to that width, height proportional |
 | `c` | `480c` | Resized to that height, width proportional — good for consistent-height layouts |
-| `w?ratio=1.0` | `480w?ratio=1.0` | Square crop (centre) — use for avatars, thumbnails |
+| `w?ratio=R` | `480w?ratio=4` | Centre crop to width ÷ height = R, then resized to that width |
 
-Square crop example:
+**Whenever the image box has a fixed shape, crop on the server with `ratio`.** Without it the browser downloads the whole photo and `object-fit: cover` throws most of it away; with it every `srcset` width arrives already in the box's shape, smaller and with the right part kept. Measure the box (width ÷ height) and pick one ratio for it; when the shape changes per breakpoint, take a value between them and let `object-fit: cover` trim the rest.
+
+| Box | Ratio |
+|---|---|
+| Avatar, square tile | `mode=w?ratio=1.0` |
+| Card photo, 3:2 | `mode=w?ratio=1.5` |
+| Video-like hero, 16:9 | `mode=w?ratio=1.78` |
+| Wide banner or strip | `mode=w?ratio=3` to `mode=w?ratio=4` |
+| Portrait card, 4:5 | `mode=w?ratio=0.8` |
+
 ```
+<!-- Avatar -->
 [#get-img-html [#record.avatar#] sizes="sm-50,md-25" mode=w?ratio=1.0#]
+
+<!-- Full-width strip on phones (about 3:1), half width on desktop (about 6:1): one 4:1 crop serves both -->
+<div class="strip">[#get-img-html [#get .content.home.strip_photo default=(empty)#] sizes="auto,xs-100,md-50" mode=w?ratio=4 alt=""#]</div>
 ```
+
+The crop is part of every URL in the `srcset` (`/img/{uuid}/800w?ratio=4`), so an image swapped with `data-nb-edit-img` keeps it. Only wide-open images (an article photo shown at its own shape) leave `ratio` out.
 
 The inline `max-width`/`max-height` styles on the generated `<img>` are only anti-upscale guards — they do not interfere with CSS `object-fit: cover` or grid layouts when images are larger than their display size (which they always are for real content).
 
@@ -3851,6 +3866,7 @@ Uploaded images are served at `/img/{uuid}/{spec}`:
 | `{W}x{H}c` | `300x200c` | Crop from center to exact dimensions |
 | `{W}w` | `300w` | Resize to width |
 | `{H}h` | `300h` | Resize to height |
+| `{W}w?ratio=R` | `800w?ratio=4` | Resize to width, centre-cropped to width ÷ height = R |
 
 ```
 /img/44556fd2a0d9463b6506e6e101e20bfe/500x500c
