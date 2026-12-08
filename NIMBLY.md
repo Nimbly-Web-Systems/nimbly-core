@@ -3290,7 +3290,7 @@ An email template is an ordinary template (`ext/tpl/email-<name>/index.tpl`, sen
 <!--[if mso]>
 <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="[#get url#]" style="height:44px;v-text-anchor:middle;width:250px;" arcsize="50%" stroke="f" fillcolor="#1a3f97">
     <w:anchorlock/>
-    <center style="color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;">Open the list</center>
+    <center style="color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;"><a href="[#get url#]" style="color:#ffffff;text-decoration:none;">Open the list</a></center>
 </v:roundrect>
 <![endif]-->
 <!--[if !mso]><!-->
@@ -3298,7 +3298,7 @@ An email template is an ordinary template (`ext/tpl/email-<name>/index.tpl`, sen
 <!--<![endif]-->
 ```
 
-Make the width fit the longest label. The HTML comments pass through the template engine unchanged. A plain text link needs none of this.
+The label inside the VML shape is a link too: Outlook shows the arrow over a shape and the hand only over a link. Make the width fit the longest label. The HTML comments pass through the template engine unchanged. A plain text link needs none of this.
 
 ---
 
