@@ -170,7 +170,10 @@ nb_edit.disable_editor = function (ed) {
 
 nb_edit.enable_img = function (eimg) {
     eimg.setAttribute('data-nb-edit-img-enabled', true);
-    eimg.classList.add('relative');
+    // The button needs a positioned box; one the page already positions (absolute, fixed, sticky) keeps its own
+    if (getComputedStyle(eimg).position === 'static') {
+        eimg.classList.add('relative');
+    }
     const img_el = eimg.querySelector('img');
     if (!img_el) {
         return;
