@@ -3278,6 +3278,28 @@ adapter; projects configure SMTP through `.env`, not by calling PHPMailer
 directly. `MAIL_SERVICE=phpmailer` is accepted as a compatibility alias for
 older configs.
 
+### Email templates: tables and the bulletproof button
+
+An email template is an ordinary template (`ext/tpl/email-<name>/index.tpl`, sent with `email(['tpl' => 'email-<name>', ...])`), but mail apps are not browsers. Classic Outlook draws with Word: it ignores `margin` on tables, `padding` on links and `div`s, `max-width` and `border-radius`, and adds its own line height. Gmail drops `<style>` blocks. So:
+
+- Lay out with tables; put padding on `td`, styles inline, `width` as an attribute and `max-width` in the style.
+- Make vertical space with a spacer, never a margin: `<div style="height:26px;line-height:26px;font-size:1px;mso-line-height-rule:exactly;">&nbsp;</div>`.
+- **Every button is a bulletproof button:** Outlook gets a VML shape with the label centred, every other app a link with a fixed height equal to its line height.
+
+```html
+<!--[if mso]>
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="[#get url#]" style="height:44px;v-text-anchor:middle;width:250px;" arcsize="50%" stroke="f" fillcolor="#1a3f97">
+    <w:anchorlock/>
+    <center style="color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;">Open the list</center>
+</v:roundrect>
+<![endif]-->
+<!--[if !mso]><!-->
+<a href="[#get url#]" style="display:inline-block;width:250px;height:44px;line-height:44px;background:#1a3f97;border-radius:22px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;text-align:center;text-decoration:none;">Open the list</a>
+<!--<![endif]-->
+```
+
+Make the width fit the longest label. The HTML comments pass through the template engine unchanged. A plain text link needs none of this.
+
 ---
 
 ## 11. Forms
