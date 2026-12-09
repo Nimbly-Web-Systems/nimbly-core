@@ -106,7 +106,7 @@ function install_submit_environment(put) {
   globalThis.nb.notify = (message) => notifications.push(message);
   globalThis.nb.system_message = () => Promise.resolve();
   globalThis.document = { referrer: "" };
-  globalThis.window = { location: { href: "" } };
+  globalThis.window = { location: { href: "" }, addEventListener() {} };
   return notifications;
 }
 
@@ -206,5 +206,18 @@ const build_form_script = await readFile(
 assert.match(build_form_script, /const form_config =/);
 assert.match(build_form_script, /nb_build_form_edit_state\(resource_id, record_id, form_config\)/);
 assert.doesNotMatch(build_form_script, /var _initial_lang|var _frecord|var _i18n_fields/);
+
+// Leaving an edited record asks first: a change counts until it is saved, and the record as loaded never does.
+{
+  install_submit_environment(() => Promise.resolve({ success: true }));
+  const state = globalThis.nb_build_form_edit_state("events", "test-record", base_config);
+  state.form_data = { photos: ["a"] };
+  state._saved_state = state.edit_state_json();
+  assert.equal(state.has_unsaved_changes(), false, "an unchanged record counted as unsaved");
+  state.form_data.photos.push("b");
+  assert.equal(state.has_unsaved_changes(), true, "an added photo did not count as unsaved");
+  await state.edit_submit(false);
+  assert.equal(state.has_unsaved_changes(), false, "a saved record still counted as unsaved");
+}
 
 console.log("Translation state tests passed");

@@ -20,6 +20,8 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
     translation_empty: {},
     // fields a job of this record is filling, such as a generated cover
     job_fields: [],
+    // the form as it was last loaded or saved; leaving the page while it differs asks first
+    _saved_state: null,
 
     init_edit_state() {
       // Alpine's $el is the element invoking a method (often an action
@@ -33,9 +35,24 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
       });
       this.$nextTick(() => {
         this.set_editors(this.lang);
+        this._saved_state = this.edit_state_json();
+      });
+      window.addEventListener("beforeunload", (event) => {
+        if (this.has_unsaved_changes()) {
+          event.preventDefault();
+          event.returnValue = "";
+        }
       });
       window.addEventListener("nb:job-start", (event) => this.job_started(event.detail));
       window.addEventListener("nb:job-done", (event) => this.job_done(event.detail));
+    },
+
+    edit_state_json() {
+      this.sync_editors(this.lang);
+      return JSON.stringify({ ...this.form_data, ...this.get_editor_values() });
+    },
+    has_unsaved_changes() {
+      return this._saved_state !== null && !this.submitting && this.edit_state_json() !== this._saved_state;
     },
 
     is_job_field(field) {
@@ -99,6 +116,7 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
             nb.notify(data.message);
             return;
           }
+          this._saved_state = this.edit_state_json();
           if (!redirect_on_success) {
             nb.notify(nb.text.record_updated);
             return;
@@ -352,6 +370,7 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
         .then((data) => {
           this.busy = false;
           if (data.success) {
+            this._saved_state = null;
             nb.system_message(nb.text.record_deleted);
             window.location.href = config.resource_url || nb.base_url + "/nb-admin/" + this.resource_id;
           } else {
