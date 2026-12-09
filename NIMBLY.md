@@ -3319,6 +3319,36 @@ adapter; projects configure SMTP through `.env`, not by calling PHPMailer
 directly. `MAIL_SERVICE=phpmailer` is accepted as a compatibility alias for
 older configs.
 
+### Sending an email from code: `email()`
+
+`email()` in `core/lib/email/email.php` sends one message and returns `true` on success; a failure is logged. `email_last_result()` returns the details of the last send (`success`, `id`, `error`).
+
+```php
+load_libraries(['email', 'env', 'set']);
+set_variable('contact_name', $contact['name']);        // read by the template
+email([
+    'service'   => env('MAIL_SERVICE', 'resend'),
+    'from'      => env('MAIL_FROM'),
+    'from_name' => env('MAIL_FROM_NAME'),
+    'recipient' => 'office@example.com',
+    'subject'   => 'New contact message',
+    'tpl'       => 'email-contact',                     // or 'html' => '<p>…</p>'
+    'reply_to'  => $contact['email'],                   // "Reply" goes to the sender
+]);
+```
+
+| Key | Meaning |
+|---|---|
+| `recipient`, `subject` | Required |
+| `tpl` or `html` | The body: a template rendered with the current variables, or ready HTML |
+| `text` | Plain-text part; made from the HTML when left out |
+| `service` | `resend`, `smtp`, `mailgun` or `system`; without it `email()` uses `system` (PHP mail), so pass `env('MAIL_SERVICE')` |
+| `from`, `from_name` | Default to `MAIL_FROM` and `MAIL_FROM_NAME` |
+| `reply_to`, `headers` | Resend and SMTP |
+| `cc`, `bcc`, `tags` | Resend only |
+
+Send one message per recipient when each should see only their own address.
+
 ### Email templates: tables and the bulletproof button
 
 An email template is an ordinary template (`ext/tpl/email-<name>/index.tpl`, sent with `email(['tpl' => 'email-<name>', ...])`), but mail apps are not browsers. Classic Outlook draws with Word: it ignores `margin` on tables, `padding` on links and `div`s, `max-width` and `border-radius`, and adds its own line height. Gmail drops `<style>` blocks. So:
