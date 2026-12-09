@@ -66,7 +66,7 @@
         </template>
 
         <!-- add image card — always last -->
-        <button :disabled="[#get _f.max default=0#] > 0 && [#_f.model#].length >= [#get _f.max default=0#]"
+        <button :disabled="Number('[#get _f.max#]') > 0 && [#_f.model#].length >= Number('[#get _f.max#]')"
             class="flex flex-col items-center justify-center aspect-square rounded border-2 border-dashed disabled:opacity-40 disabled:cursor-not-allowed
                 border-neutral-300 bg-white text-neutral-400 hover:border-primary hover:text-primary transition-colors"
             @click.prevent="select_image('[#_f.key#]', [#_f.model#].length); nb.modal.open('nb-modal-insert-media')">
