@@ -18,7 +18,8 @@
 
 <script>
 (function () {
-    const el = document.getElementById('[#honeypot.field_name#]-field');
+    // The field right before this script, so a page with several forms hides each one
+    const el = document.currentScript && document.currentScript.previousElementSibling;
     if (el) {
         // Hidden in place (clipped to nothing), not moved far off-screen: an offset field widens the page
         // as soon as the form sits in a mirrored or transformed container, such as the back of a flip card
