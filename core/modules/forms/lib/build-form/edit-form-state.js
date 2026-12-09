@@ -22,6 +22,7 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
     job_fields: [],
     // the form as it was last loaded or saved; leaving the page while it differs asks first
     _saved_state: null,
+    _leave_to: null,
 
     init_edit_state() {
       // Alpine's $el is the element invoking a method (often an action
@@ -37,6 +38,8 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
         this.set_editors(this.lang);
         this._saved_state = this.edit_state_json();
       });
+      // a link clicked with unsaved changes asks Save, Discard or Keep editing; closing or reloading the tab gets the browser's own question
+      document.addEventListener("click", (event) => this.leave_link_click(event), true);
       window.addEventListener("beforeunload", (event) => {
         if (this.has_unsaved_changes()) {
           event.preventDefault();
@@ -53,6 +56,45 @@ function nb_build_form_edit_state(resource_id, record_id, config = {}) {
     },
     has_unsaved_changes() {
       return this._saved_state !== null && !this.submitting && this.edit_state_json() !== this._saved_state;
+    },
+
+    leave_link_click(event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      const link = event.target.closest?.("a[href]");
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download") || link.closest("[contenteditable], dialog")) {
+        return;
+      }
+      const to = new URL(link.href, window.location.href);
+      if (!to.protocol.startsWith("http") || to.href.split("#")[0] === window.location.href.split("#")[0]) {
+        return;
+      }
+      if (!this.$refs.nb_leave_dialog || !this.has_unsaved_changes()) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this._leave_to = to.href;
+      this.$refs.nb_leave_dialog.showModal();
+    },
+    leave_choice(choice) {
+      const to = this._leave_to;
+      this._leave_to = null;
+      this.$refs.nb_leave_dialog.close();
+      if (!to || choice === "keep") {
+        return;
+      }
+      if (choice === "discard") {
+        this._saved_state = null;
+        window.location.href = to;
+        return;
+      }
+      Promise.resolve(this.edit_submit(false)).then(() => {
+        if (!this.has_unsaved_changes()) {
+          window.location.href = to;
+        }
+      });
     },
 
     is_job_field(field) {

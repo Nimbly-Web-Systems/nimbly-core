@@ -142,6 +142,9 @@ function build_form($form_def, $params = [], $uuid = null)
     if (!empty($form_def['content_class'])) {
         echo '</div>';
     }
+    if ($uuid) {
+        echo run_buffered(dirname(__FILE__) . '/fleave-dialog.tpl');
+    }
     echo run_buffered(dirname(__FILE__) . '/ffooter.tpl');
 }
 

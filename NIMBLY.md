@@ -3381,7 +3381,7 @@ The forms module handles front-end form submissions with CSRF protection, honeyp
 
 `[#build-form contact#]` reads `contact.json` from the same directory as the current route and renders a complete form. The form submits via Alpine.js to the API — no page reload.
 
-An edit form (one that opens an existing record, such as the admin's edit page) remembers the record as it was loaded. Leaving the page with changes that are not saved yet, such as a text edit or a photo added to a gallery, makes the browser ask first. Uploads and photo details in the media library are saved straight away; the record changes only when the form is saved.
+An edit form (one that opens an existing record, such as the admin's edit page) remembers the record as it was loaded. Leaving it with changes that are not saved yet, such as a text edit or a photo added to a gallery, asks first: a link opens a dialog with Save, Discard and Keep editing, and closing or reloading the tab gets the browser's own question. Uploads and photo details in the media library are saved straight away; the record changes only when the form is saved.
 
 Form definition file (`ext/uri/contact/contact.json`):
 

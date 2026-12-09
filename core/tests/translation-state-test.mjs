@@ -105,7 +105,7 @@ function install_submit_environment(put) {
   globalThis.nb.edit = { get_field_values: () => ({}) };
   globalThis.nb.notify = (message) => notifications.push(message);
   globalThis.nb.system_message = () => Promise.resolve();
-  globalThis.document = { referrer: "" };
+  globalThis.document = { referrer: "", addEventListener() {} };
   globalThis.window = { location: { href: "" }, addEventListener() {} };
   return notifications;
 }
