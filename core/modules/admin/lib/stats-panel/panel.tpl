@@ -19,18 +19,18 @@
         </form>
     </div>
 
-    <section class="mb-4 rounded-lg bg-neutral-50 p-3 shadow sm:p-6">
-        <ul class="flex flex-wrap gap-x-8 gap-y-3">
-            <li>
-                <div class="text-xs font-semibold uppercase tracking-wide text-neutral-900">[#text Visits#]<span x-show="source" x-text="' · ' + source"></span></div>
-                <div class="text-xl font-semibold text-neutral-500" x-text="format(totals.visitors)"></div>
-            </li>
-            <li x-show="!source">
-                <div class="text-xs font-semibold uppercase tracking-wide text-neutral-900">[#text Pageviews#]</div>
-                <div class="text-xl font-semibold text-neutral-500" x-text="format(totals.pageviews)"></div>
-            </li>
-        </ul>
-        <p class="mt-4 h-5 truncate text-sm text-neutral-700" x-text="hovered"></p>
+    <section class="card mb-4 bg-neutral-50 shadow"><div class="card-body p-3 sm:p-6">
+        <div class="stats stats-horizontal self-start bg-transparent">
+            <div class="stat px-0 pr-8">
+                <div class="stat-title">[#text Visits#]<span x-show="source" x-text="' · ' + source"></span></div>
+                <div class="stat-value text-2xl" x-text="format(totals.visitors)"></div>
+            </div>
+            <div class="stat pl-8" x-show="!source">
+                <div class="stat-title">[#text Pageviews#]</div>
+                <div class="stat-value text-2xl" x-text="format(totals.pageviews)"></div>
+            </div>
+        </div>
+        <p class="mt-2 h-5 truncate text-sm text-neutral-700" x-text="hovered"></p>
         <div class="mt-1 flex h-40 items-end gap-px border-b border-neutral-200 sm:gap-0.5" role="img" aria-label="[#text Visits over time#]" @mouseleave="hovered = ''">
             <template x-for="bar in bars" :key="bar.key">
                 <button type="button" class="group flex h-full min-w-0 flex-1 items-end" :class="unit === 'hour' ? 'cursor-default' : 'cursor-pointer'"
@@ -44,12 +44,12 @@
             <span x-text="axis(Math.floor(bars.length / 2))"></span>
             <span x-text="axis(bars.length - 1)"></span>
         </div>
-    </section>
+    </div></section>
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div class="rounded-lg bg-neutral-50 p-3 shadow sm:p-6 lg:row-span-2">
-            <div class="mb-3 flex items-center justify-between gap-2">
-                <h2 class="text-base font-medium text-neutral-900">[#text Sources#]</h2>
+        <div class="card bg-neutral-50 shadow lg:row-span-2"><div class="card-body p-3 sm:p-6">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="card-title text-base font-medium">[#text Sources#]</h2>
                 <button type="button" class="btn btn-ghost btn-xs" x-show="source" @click="pick_source(source)">[#text All sources#]</button>
             </div>
             <p class="text-sm text-neutral-500" x-show="!sources.length">[#text No data for this range.#]</p>
@@ -67,7 +67,7 @@
                     </template>
                 </tbody>
             </table>
-        </div>
+        </div></div>
         [#_sp.tables#]
     </div>
     <script>

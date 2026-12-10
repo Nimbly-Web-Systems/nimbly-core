@@ -1,5 +1,5 @@
-<div class="rounded-lg bg-neutral-50 p-3 shadow sm:p-6">
-    <h2 class="mb-3 text-base font-medium text-neutral-900">[#_sp.title#]</h2>
+<div class="card bg-neutral-50 shadow"><div class="card-body p-3 sm:p-6">
+    <h2 class="card-title text-base font-medium">[#_sp.title#]</h2>
     <p class="text-sm text-neutral-500" x-show="!tables.[#get _sp.table#]?.length">[#text No data for this range.#]</p>
     <table class="table table-sm" x-show="tables.[#get _sp.table#]?.length">
         <tbody>
@@ -11,4 +11,4 @@
             </template>
         </tbody>
     </table>
-</div>
+</div></div>

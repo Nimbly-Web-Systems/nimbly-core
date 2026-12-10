@@ -46,6 +46,11 @@
   display: none !important;
 }
 
+/* The native date picker opens from its calendar icon */
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+
 /* inline editing */
 
 /* A light tint laid over the element's own background, never replacing it: an orange band stays orange */
