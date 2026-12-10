@@ -437,7 +437,7 @@ function stats_summarize_day(array $readers, bool $enriched): array
                 continue;
             }
             $seen = $behaviour[$entry['ip'] ?? ''] ?? [];
-            stats_count_entry($day, $visitors, $entry, stats_classify($entry, $seen), (string)($seen['tags'][(string)($entry['ua'] ?? '')] ?? ''));
+            stats_count_entry($day, $visitors, $entry, stats_classify($entry, $seen, $enriched), (string)($seen['tags'][(string)($entry['ua'] ?? '')] ?? ''));
         }
     }
     $day['visitors'] = count($visitors);
@@ -459,6 +459,9 @@ function stats_observe_behaviour(array &$behaviour, array $entry): void
     $minute = substr((string)$entry['t'], 0, 16);
     $behaviour[$ip]['minutes'][$minute] = ($behaviour[$ip]['minutes'][$minute] ?? 0) + 1;
     // A link tag on a redirected request (/?via=x to /en) still names the source of the page that follows.
+    if (preg_match('#\.(css|js)$#', (string)parse_url((string)($entry['p'] ?? ''), PHP_URL_PATH))) {
+        $behaviour[$ip]['assets'][(string)($entry['ua'] ?? '')] = true;
+    }
     $tag = stats_link_tag((string)($entry['p'] ?? ''));
     if ($tag !== '') {
         $behaviour[$ip]['tags'][(string)($entry['ua'] ?? '')] ??= $tag;
@@ -578,7 +581,7 @@ function stats_increment(array &$counts, string $key): void
 }
 
 /** @return array{group: string, name: string} */
-function stats_classify(array $entry, array $behaviour = []): array
+function stats_classify(array $entry, array $behaviour = [], bool $enriched = false): array
 {
     if (!empty($entry['u'])) {
         return ['group' => 'editor', 'name' => 'editor'];
@@ -607,7 +610,23 @@ function stats_classify(array $entry, array $behaviour = []): array
     if ($no_language || max($behaviour['minutes'] ?? [0]) > STATS_BURST_PER_MINUTE) {
         return ['group' => 'suspect', 'name' => 'suspect'];
     }
+    // Styling and scripts are cached for long, so only an old browser that loaded none of them all day is a bot.
+    if ($enriched && empty($behaviour['assets'][$ua]) && stats_outdated_browser($ua)) {
+        return ['group' => 'bot', 'name' => 'old browser'];
+    }
     return ['group' => 'human', 'name' => 'human'];
+}
+
+/** A browser three or more years old, or no known browser engine at all. */
+function stats_outdated_browser(string $ua): bool
+{
+    foreach (['/(?:iPhone|iPad|CPU) OS (\d+)_/' => 16, '/(?:Chrome|CriOS)\/(\d+)/' => 110,
+        '/(?:Firefox|FxiOS)\/(\d+)/' => 110, '/Version\/(\d+)[\d.]* .*Safari/' => 16] as $pattern => $current) {
+        if (preg_match($pattern, $ua, $version)) {
+            return (int)$version[1] < $current;
+        }
+    }
+    return true;
 }
 
 function stats_match_agent(string $ua, array $agents): ?string

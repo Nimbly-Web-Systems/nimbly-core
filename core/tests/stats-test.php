@@ -72,6 +72,10 @@ stats_assert(stats_classify(stats_test_entry(['ua' => 'curl/8.7.1', 'al' => ''])
 stats_assert(stats_classify(stats_test_entry(['ua' => 'curl/8.7.1', 'p' => '/v1/.env']))['group'] === 'scanner', 'probing tool is scanner');
 stats_assert(stats_classify(stats_test_entry(['p' => '/.aws/.env']))['group'] === 'scanner', 'probe path with browser agent is scanner');
 stats_assert(stats_classify(stats_test_entry(), ['probes' => 5])['group'] === 'scanner', 'every request of a probing ip is scanner');
+$old_ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 Mobile/15E148 Safari/604.1';
+stats_assert(stats_classify(stats_test_entry(['ua' => $old_ua]), [], true)['name'] === 'old browser', 'old browser without styling or scripts is a bot');
+stats_assert(stats_classify(stats_test_entry(['ua' => $old_ua]), ['assets' => [$old_ua => true]], true)['group'] === 'human', 'old browser that loads styling is human');
+stats_assert(stats_classify(stats_test_entry(['ua' => $old_ua]))['group'] === 'human' && stats_classify(stats_test_entry(), [], true)['group'] === 'human', 'rule needs the apache enrichment and an old browser');
 stats_assert(stats_classify(stats_test_entry(['al' => '']))['group'] === 'suspect', 'browser agent without language is suspect');
 stats_assert(stats_classify(stats_test_entry(['al' => '', 'src' => 'apache']))['group'] === 'human', 'apache lines not judged on language');
 stats_assert(stats_classify(stats_test_entry(), ['minutes' => ['x' => 500]])['group'] === 'suspect', 'burst rate is suspect');
