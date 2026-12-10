@@ -59,6 +59,14 @@ stats_assert(stats_site_path('/news', '/') === '/news' && stats_site_path('/othe
 
 // Classification.
 stats_assert(stats_classify(stats_test_entry())['group'] === 'human', 'browser with language is human');
+stats_assert(stats_source(stats_test_entry(['p' => '/en?utm_source=WhatsApp'])) === 'whatsapp', 'utm_source tag');
+stats_assert(stats_source(stats_test_entry(['p' => '/en']), 'mail') === 'mail' && stats_source(stats_test_entry(['p' => '/?via=x'])) === 'x', 'tag from the redirect, via tag');
+stats_assert(stats_source(stats_test_entry(['ref' => 'android-app://com.whatsapp/'])) === 'whatsapp', 'android app referrer');
+stats_assert(stats_source(stats_test_entry(['ref' => 'https://l.facebook.com/x'])) === 'facebook' && stats_source(stats_test_entry(['ref' => 'https://www.nlbr.eu/'])) === 'nlbr.eu', 'referring site');
+stats_assert(stats_source(stats_test_entry(['ref' => 'https://example.test/en'])) === 'direct' && stats_source(stats_test_entry()) === 'direct', 'own site and no referrer are direct');
+$tagged = [];
+stats_observe_behaviour($tagged, stats_test_entry(['p' => '/?via=newsletter', 's' => 303]));
+stats_assert(($tagged['203.0.113.1']['tags'][stats_test_entry()['ua']] ?? '') === 'newsletter', 'tag of a redirected request remembered per browser');
 stats_assert(stats_classify(stats_test_entry(['ua' => 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)', 'al' => '']))['name'] === 'Bingbot', 'named bot');
 stats_assert(stats_classify(stats_test_entry(['ua' => 'curl/8.7.1', 'al' => '']))['name'] === 'curl', 'tool');
 stats_assert(stats_classify(stats_test_entry(['ua' => 'curl/8.7.1', 'p' => '/v1/.env']))['group'] === 'scanner', 'probing tool is scanner');
@@ -129,6 +137,7 @@ stats_assert(!isset($day['paths']['/v1/.env']) && ($day['referrers']['www.google
 stats_assert($day['paths']['/news']['status'] === ['200' => 3] && !isset($day['ips']), 'status per path, no ip ranking');
 stats_assert($day['device'] === ['desktop' => 2, 'mobile' => 1], 'devices of human pageviews');
 stats_assert($month['days']['2026-09-22']['overflow'] === 2, 'overflow survives in the raw archive');
+stats_assert($day['sources'] === ['direct' => 2] && array_sum($day['hour_sources']['08']) === 2, 'one source per visitor, per hour');
 // Fixture times are 10:00+02:00, which is 08 UTC.
 stats_assert($day['hours'] === ['08' => ['bots' => 1, 'pageviews' => 3, 'requests' => 8, 'scanners' => 1, 'visitors' => 2]], 'hourly counts in UTC');
 

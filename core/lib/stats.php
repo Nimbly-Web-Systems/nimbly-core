@@ -319,12 +319,18 @@ function stats_read_running_lines(string $file): iterable
 function stats_recent_days(int $count, ?string $today = null, ?string $tmp_dir = null, ?string $stats_dir = null): array
 {
     $today ??= gmdate('Y-m-d');
+    return stats_range_days(gmdate('Y-m-d', strtotime($today . 'T12:00:00Z -' . ($count - 1) . ' days')), $today, $tmp_dir, $stats_dir);
+}
+
+/** Counts per UTC day from $from to $to (Y-m-d, inclusive); null for a day without data. */
+function stats_range_days(string $from, string $to, ?string $tmp_dir = null, ?string $stats_dir = null): array
+{
     $tmp_dir ??= stats_tmp_dir();
     $stats_dir ??= stats_dir();
     $months = [];
     $days = [];
-    for ($offset = $count - 1; $offset >= 0; $offset--) {
-        $date = gmdate('Y-m-d', strtotime($today . 'T12:00:00Z -' . $offset . ' days'));
+    for ($time = strtotime($from . 'T12:00:00Z'); $time <= strtotime($to . 'T12:00:00Z'); $time += 86400) {
+        $date = gmdate('Y-m-d', $time);
         $running = $tmp_dir . '/running-' . $date . '.log';
         $apache = $tmp_dir . '/apache-' . $date . '.log';
         if (is_file($running) || is_file($apache)) {
@@ -421,7 +427,7 @@ function stats_summarize_day(array $readers, bool $enriched): array
     $day = [
         'requests' => 0, 'pageviews' => 0, 'visitors' => 0, 'enriched' => $enriched, 'overflow' => 0,
         'status' => [], 'route' => [], 'class' => [], 'device' => [], 'browser' => [], 'language' => [],
-        'bots' => [], 'referrers' => [], 'paths' => [], 'hours' => [],
+        'bots' => [], 'referrers' => [], 'sources' => [], 'paths' => [], 'hours' => [], 'hour_sources' => [],
     ];
     $visitors = [];
     foreach ($readers as $reader) {
@@ -430,17 +436,20 @@ function stats_summarize_day(array $readers, bool $enriched): array
                 $day['overflow'] += (int)$entry['overflow'];
                 continue;
             }
-            stats_count_entry($day, $visitors, $entry, stats_classify($entry, $behaviour[$entry['ip'] ?? ''] ?? []));
+            $seen = $behaviour[$entry['ip'] ?? ''] ?? [];
+            stats_count_entry($day, $visitors, $entry, stats_classify($entry, $seen), (string)($seen['tags'][(string)($entry['ua'] ?? '')] ?? ''));
         }
     }
     $day['visitors'] = count($visitors);
-    foreach (['status', 'route', 'class', 'device', 'browser', 'language', 'bots', 'referrers', 'paths', 'hours'] as $dimension) {
+    foreach (['status', 'route', 'class', 'device', 'browser', 'language', 'bots', 'referrers', 'sources', 'paths', 'hours', 'hour_sources'] as $dimension) {
         ksort($day[$dimension]);
     }
-    foreach ($day['hours'] as &$hour) {
-        ksort($hour);
+    foreach (['hours', 'hour_sources'] as $dimension) {
+        foreach ($day[$dimension] as &$hour) {
+            ksort($hour);
+        }
+        unset($hour);
     }
-    unset($hour);
     return $day;
 }
 
@@ -449,6 +458,11 @@ function stats_observe_behaviour(array &$behaviour, array $entry): void
     $ip = (string)$entry['ip'];
     $minute = substr((string)$entry['t'], 0, 16);
     $behaviour[$ip]['minutes'][$minute] = ($behaviour[$ip]['minutes'][$minute] ?? 0) + 1;
+    // A link tag on a redirected request (/?via=x to /en) still names the source of the page that follows.
+    $tag = stats_link_tag((string)($entry['p'] ?? ''));
+    if ($tag !== '') {
+        $behaviour[$ip]['tags'][(string)($entry['ua'] ?? '')] ??= $tag;
+    }
     if (stats_is_probe_path((string)($entry['p'] ?? ''))) {
         $behaviour[$ip]['probes'] = ($behaviour[$ip]['probes'] ?? 0) + 1;
     }
@@ -457,7 +471,7 @@ function stats_observe_behaviour(array &$behaviour, array $entry): void
     }
 }
 
-function stats_count_entry(array &$day, array &$visitors, array $entry, array $class): void
+function stats_count_entry(array &$day, array &$visitors, array $entry, array $class, string $tag = ''): void
 {
     $status = (int)($entry['s'] ?? 0);
     $path = strtok((string)($entry['p'] ?? '/'), '?') ?: '/';
@@ -498,6 +512,9 @@ function stats_count_entry(array &$day, array &$visitors, array $entry, array $c
         // A visitor counts in the UTC hour of their first pageview of the day.
         $visitors[$visitor] = true;
         stats_increment_hour($day['hours'], $hour, 'visitors');
+        $source = stats_source($entry, $tag);
+        stats_increment($day['sources'], $source);
+        stats_increment_hour($day['hour_sources'], $hour, $source);
     }
     stats_increment($day['device'], stats_device($ua));
     stats_increment($day['browser'], stats_browser($ua));
@@ -506,6 +523,48 @@ function stats_count_entry(array &$day, array &$visitors, array $entry, array $c
     if ($referrer !== '' && $referrer !== ($entry['h'] ?? '')) {
         stats_increment($day['referrers'], $referrer);
     }
+}
+
+/** The link tag of a path: ?utm_source= or ?via=, lowercased. */
+function stats_link_tag(string $path): string
+{
+    parse_str((string)parse_url($path, PHP_URL_QUERY), $query);
+    $tag = $query['utm_source'] ?? $query['via'] ?? '';
+    return is_string($tag) ? substr((string)preg_replace('/[^a-z0-9._-]+/', '-', strtolower(trim($tag))), 0, 40) : '';
+}
+
+/**
+ * Where a visit came from: the link tag (own, or from the redirect before it),
+ * else the app whose built-in browser opened it, else the referring site,
+ * else "direct" (typed, bookmarked, or an app that sends no referrer).
+ */
+function stats_source(array $entry, string $tag = ''): string
+{
+    $tag = stats_link_tag((string)($entry['p'] ?? '')) ?: $tag;
+    if ($tag !== '') {
+        return $tag;
+    }
+    $ua = (string)($entry['ua'] ?? '');
+    foreach (['FBAN' => 'facebook', 'FB_IAB' => 'facebook', 'Instagram' => 'instagram', 'LinkedInApp' => 'linkedin',
+        'WhatsApp' => 'whatsapp', 'Line/' => 'line', 'Snapchat' => 'snapchat', 'TikTok' => 'tiktok'] as $needle => $app) {
+        if (str_contains($ua, $needle)) {
+            return $app;
+        }
+    }
+    $referrer = strtolower((string)($entry['ref'] ?? ''));
+    if (str_starts_with($referrer, 'android-app://')) {
+        $app = (string)parse_url($referrer, PHP_URL_HOST);
+        return ['com.whatsapp' => 'whatsapp', 'com.google.android.gm' => 'gmail', 'com.linkedin.android' => 'linkedin',
+            'com.facebook.katana' => 'facebook', 'com.instagram.android' => 'instagram',
+            'org.telegram.messenger' => 'telegram'][$app] ?? ($app ?: 'direct');
+    }
+    $host = (string)preg_replace('/^(www|m|l|lm)\./', '', (string)parse_url($referrer, PHP_URL_HOST));
+    if ($host === '' || $host === preg_replace('/^www\./', '', (string)($entry['h'] ?? ''))) {
+        return 'direct';
+    }
+    return ['facebook.com' => 'facebook', 'instagram.com' => 'instagram', 'linkedin.com' => 'linkedin', 'lnkd.in' => 'linkedin',
+        't.co' => 'x', 'x.com' => 'x', 'twitter.com' => 'x', 'web.whatsapp.com' => 'whatsapp', 'wa.me' => 'whatsapp',
+        't.me' => 'telegram', 'web.telegram.org' => 'telegram'][$host] ?? $host;
 }
 
 function stats_increment_hour(array &$hours, string $hour, string $key): void
