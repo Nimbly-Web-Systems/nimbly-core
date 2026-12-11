@@ -10,9 +10,11 @@ document.addEventListener("alpine:init", () => {
         bars: [],
         sources: [],
         tables: {},
+        slots: {},
+        span: 1,
+        local_date: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }),
         init() {
-            const local_date = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
-            this.local_date = local_date;
+            const local_date = this.local_date;
             this.span = Math.round((new Date(this.to + "T12:00:00") - new Date(this.from + "T12:00:00")) / 86400000) + 1;
             this.unit = this.span <= 2 ? "hour" : (this.span <= 92 ? "day" : "month");
             const in_range = (key) => {
@@ -20,7 +22,6 @@ document.addEventListener("alpine:init", () => {
                 const day = local_date.format(date);
                 return day >= this.from && day <= this.to ? { date, day } : null;
             };
-            this.slots = {};
             for (const [key, counts] of Object.entries(data.hours || {})) {
                 const local = in_range(key);
                 if (local) {

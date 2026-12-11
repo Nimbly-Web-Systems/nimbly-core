@@ -160,7 +160,7 @@ function dashboard_stats_section(): string
     if (!stats_has_key()) {
         return '';
     }
-    $hours = dashboard_stats_hours(stats_recent_days(62));
+    $hours = stats_hours_by_key(stats_recent_days(62));
     set_variable('_dash.stats_enabled', stats_enabled() ? 'true' : 'false');
     set_variable('_dash.stats_has_data', $hours ? 'true' : 'false');
     set_variable('_dash.stats_hours', $hours);
@@ -177,29 +177,6 @@ function dashboard_app_bands(): string
         $html .= run_buffered($file);
     }
     return $html;
-}
-
-/** Hourly counts keyed "YYYY-MM-DDTHH" (UTC); days without hours count at noon. */
-function dashboard_stats_hours(array $days): array
-{
-    $hours = [];
-    foreach (array_filter($days) as $date => $day) {
-        $by_hour = (array)($day['hours'] ?? []);
-        if ($by_hour === []) {
-            $class = (array)($day['class'] ?? []);
-            $by_hour = ['12' => [
-                'requests' => (int)($day['requests'] ?? 0),
-                'pageviews' => (int)($day['pageviews'] ?? 0),
-                'visitors' => (int)($day['visitors'] ?? 0),
-                'bots' => (int)($class['bot'] ?? 0) + (int)($class['tool'] ?? 0),
-                'scanners' => (int)($class['scanner'] ?? 0) + (int)($class['suspect'] ?? 0),
-            ]];
-        }
-        foreach ($by_hour as $hour => $counts) {
-            $hours[$date . 'T' . str_pad((string)$hour, 2, '0', STR_PAD_LEFT)] = $counts;
-        }
-    }
-    return $hours;
 }
 
 function dashboard_data_section(): string

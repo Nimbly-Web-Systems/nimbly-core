@@ -12,13 +12,10 @@ function stats_panel_sc($params)
 {
     $today = gmdate('Y-m-d');
     // The viewer's local day can be a day ahead of UTC.
-    $to = min(stats_panel_date((string)($_GET['to'] ?? ''), $today), gmdate('Y-m-d', strtotime($today . 'T12:00:00Z +1 day')));
-    $from = min(stats_panel_date((string)($_GET['from'] ?? ''), gmdate('Y-m-d', strtotime($to . 'T12:00:00Z -6 days'))), $to);
-    $from = max($from, gmdate('Y-m-d', strtotime($to . 'T12:00:00Z -400 days')));
-    $days = stats_range_days(
-        gmdate('Y-m-d', strtotime($from . 'T12:00:00Z -1 day')),
-        min(gmdate('Y-m-d', strtotime($to . 'T12:00:00Z +1 day')), $today)
-    );
+    $to = min(stats_panel_date((string)($_GET['to'] ?? ''), $today), stats_panel_shift($today, 1));
+    $from = min(stats_panel_date((string)($_GET['from'] ?? ''), stats_panel_shift($to, -6)), $to);
+    $from = max($from, stats_panel_shift($to, -400));
+    $days = stats_range_days(stats_panel_shift($from, -1), min(stats_panel_shift($to, 1), $today));
     set_variable('_sp.json', json_encode(
         ['from' => $from, 'to' => $to] + stats_panel_data($days),
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
@@ -39,29 +36,21 @@ function stats_panel_date(string $value, string $default): string
     return $date && $date->format('Y-m-d') === $value ? $value : $default;
 }
 
-/** Hourly counts and sources keyed "YYYY-MM-DDTHH" (UTC; days without hours count at noon), dimensions per UTC day. */
+function stats_panel_shift(string $date, int $days): string
+{
+    return gmdate('Y-m-d', strtotime($date . 'T12:00:00Z ' . sprintf('%+d', $days) . ' days'));
+}
+
+/** Hourly counts and sources keyed "YYYY-MM-DDTHH" (UTC), the other dimensions per UTC day. */
 function stats_panel_data(array $days): array
 {
-    $data = ['hours' => [], 'sources' => [], 'days' => []];
+    $data = ['hours' => stats_hours_by_key($days), 'sources' => [], 'days' => []];
     foreach (array_filter($days) as $date => $day) {
-        $hours = (array)($day['hours'] ?? []) ?: ['12' => [
-            'pageviews' => (int)($day['pageviews'] ?? 0), 'visitors' => (int)($day['visitors'] ?? 0),
-        ]];
-        foreach ($hours as $hour => $counts) {
-            $key = $date . 'T' . str_pad((string)$hour, 2, '0', STR_PAD_LEFT);
-            $data['hours'][$key] = ['visitors' => (int)($counts['visitors'] ?? 0), 'pageviews' => (int)($counts['pageviews'] ?? 0)];
-        }
         foreach ((array)($day['hour_sources'] ?? []) as $hour => $sources) {
             $data['sources'][$date . 'T' . str_pad((string)$hour, 2, '0', STR_PAD_LEFT)] = $sources;
         }
-        $views = [];
-        foreach ((array)($day['paths'] ?? []) as $path => $counts) {
-            if (!empty($counts['views'])) {
-                $views[$path] = (int)$counts['views'];
-            }
-        }
         $data['days'][$date] = [
-            'pages' => $views,
+            'pages' => array_filter(array_map(fn($counts) => (int)($counts['views'] ?? 0), (array)($day['paths'] ?? []))),
             'shared' => array_intersect_key((array)($day['bots'] ?? []), array_flip(stats_panel_preview_agents())),
             'device' => (array)($day['device'] ?? []),
             'language' => (array)($day['language'] ?? []),

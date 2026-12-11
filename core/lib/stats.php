@@ -347,6 +347,29 @@ function stats_range_days(string $from, string $to, ?string $tmp_dir = null, ?st
     return $days;
 }
 
+/** Hourly counts keyed "YYYY-MM-DDTHH" (UTC) for every day with data; a day without hours counts at noon. */
+function stats_hours_by_key(array $days): array
+{
+    $hours = [];
+    foreach (array_filter($days) as $date => $day) {
+        $by_hour = (array)($day['hours'] ?? []);
+        if ($by_hour === []) {
+            $class = (array)($day['class'] ?? []);
+            $by_hour = ['12' => [
+                'requests' => (int)($day['requests'] ?? 0),
+                'pageviews' => (int)($day['pageviews'] ?? 0),
+                'visitors' => (int)($day['visitors'] ?? 0),
+                'bots' => (int)($class['bot'] ?? 0) + (int)($class['tool'] ?? 0),
+                'scanners' => (int)($class['scanner'] ?? 0) + (int)($class['suspect'] ?? 0),
+            ]];
+        }
+        foreach ($by_hour as $hour => $counts) {
+            $hours[$date . 'T' . str_pad((string)$hour, 2, '0', STR_PAD_LEFT)] = $counts;
+        }
+    }
+    return $hours;
+}
+
 /** Counts of a day not yet archived, cached for a few minutes because it keeps growing. */
 function stats_running_day(string $running, string $apache, string $cache): array
 {
@@ -557,27 +580,41 @@ function stats_source(array $entry, string $tag = ''): string
     if ($tag !== '') {
         return $tag;
     }
-    $ua = (string)($entry['ua'] ?? '');
-    foreach (['FBAN' => 'facebook', 'FB_IAB' => 'facebook', 'Instagram' => 'instagram', 'LinkedInApp' => 'linkedin',
-        'WhatsApp' => 'whatsapp', 'Line/' => 'line', 'Snapchat' => 'snapchat', 'TikTok' => 'tiktok'] as $needle => $app) {
-        if (str_contains($ua, $needle)) {
-            return $app;
-        }
+    if (($app = stats_match_agent((string)($entry['ua'] ?? ''), stats_app_browsers())) !== null) {
+        return $app;
     }
     $referrer = strtolower((string)($entry['ref'] ?? ''));
+    $host = (string)parse_url($referrer, PHP_URL_HOST);
     if (str_starts_with($referrer, 'android-app://')) {
-        $app = (string)parse_url($referrer, PHP_URL_HOST);
-        return ['com.whatsapp' => 'whatsapp', 'com.google.android.gm' => 'gmail', 'com.linkedin.android' => 'linkedin',
-            'com.facebook.katana' => 'facebook', 'com.instagram.android' => 'instagram',
-            'org.telegram.messenger' => 'telegram'][$app] ?? ($app ?: 'direct');
+        return stats_referrer_names()[$host] ?? ($host ?: 'direct');
     }
-    $host = (string)preg_replace('/^(www|m|l|lm)\./', '', (string)parse_url($referrer, PHP_URL_HOST));
+    $host = (string)preg_replace('/^(www|m|l|lm)\./', '', $host);
     if ($host === '' || $host === preg_replace('/^www\./', '', (string)($entry['h'] ?? ''))) {
         return 'direct';
     }
-    return ['facebook.com' => 'facebook', 'instagram.com' => 'instagram', 'linkedin.com' => 'linkedin', 'lnkd.in' => 'linkedin',
-        't.co' => 'x', 'x.com' => 'x', 'twitter.com' => 'x', 'web.whatsapp.com' => 'whatsapp', 'wa.me' => 'whatsapp',
-        't.me' => 'telegram', 'web.telegram.org' => 'telegram'][$host] ?? $host;
+    return stats_referrer_names()[$host] ?? $host;
+}
+
+/** Apps that open links in their own browser, recognisable in its user agent. */
+function stats_app_browsers(): array
+{
+    return [
+        'FBAN' => 'facebook', 'FB_IAB' => 'facebook', 'Instagram' => 'instagram', 'LinkedInApp' => 'linkedin',
+        'WhatsApp' => 'whatsapp', 'Line/' => 'line', 'Snapchat' => 'snapchat', 'TikTok' => 'tiktok',
+    ];
+}
+
+/** One name per platform for referring sites and Android apps (android-app:// referrers). */
+function stats_referrer_names(): array
+{
+    return [
+        'facebook.com' => 'facebook', 'com.facebook.katana' => 'facebook', 'instagram.com' => 'instagram',
+        'com.instagram.android' => 'instagram', 'linkedin.com' => 'linkedin', 'lnkd.in' => 'linkedin',
+        'com.linkedin.android' => 'linkedin', 't.co' => 'x', 'x.com' => 'x', 'twitter.com' => 'x',
+        'web.whatsapp.com' => 'whatsapp', 'wa.me' => 'whatsapp', 'com.whatsapp' => 'whatsapp',
+        't.me' => 'telegram', 'web.telegram.org' => 'telegram', 'org.telegram.messenger' => 'telegram',
+        'com.google.android.gm' => 'gmail',
+    ];
 }
 
 function stats_increment_hour(array &$hours, string $hour, string $key): void
