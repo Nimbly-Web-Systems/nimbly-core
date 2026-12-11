@@ -701,6 +701,12 @@ function stats_bot_agents(): array
     ];
 }
 
+/** Bots that fetch a link preview when someone pastes a link in a chat or post. */
+function stats_preview_agents(): array
+{
+    return ['WhatsApp', 'Facebook', 'LinkedIn', 'Twitter/X', 'Slack', 'Discord', 'Telegram'];
+}
+
 function stats_tool_agents(): array
 {
     return [
