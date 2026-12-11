@@ -2490,7 +2490,10 @@ viewer's timezone by regrouping `hours`; a visitor counts in the hour of their
 first pageview of the UTC day. Zoom from year to month to day to the raw requests; weeks and all-time views
 are derived from these files. Above day level `visitors` becomes `visits`, the
 sum of daily unique visitors. The JSON files hold counts only, never rankings
-or IP addresses; interfaces derive top lists from them. Classification (human, editor, bot, scanner,
+or IP addresses; interfaces derive top lists from them. On days with Apache lines, a
+browser that requests pages but never the site's styling or scripts counts as
+a bot (`page only`); page views after the last imported Apache line are not
+judged yet. Classification (human, editor, bot, scanner,
 suspect, monitor, tool) happens during rollup, so `stats:rollup --rebuild`
 recomputes every month from `raw/` after rules improve.
 
@@ -2507,7 +2510,8 @@ started). The default `--mode=enrich` only adds what never reaches PHP: files
 served from `ext/static` or `core/static`, `/img/` thumbnails and blocked
 `.php` probes. Lines are written to `apache-YYYY-MM-DD.log` (UTC dates) and
 archived by the next rollup; a watermark in `.tmp/stats/apache.watermark` skips
-lines already imported. Use `--base=/subdir/` for subdirectory installs and
+lines already imported. Run it every hour (rotated log, then the current one)
+so today's page views are judged within the hour. Use `--base=/subdir/` for subdirectory installs and
 `--host=` when `SITE_URL` is not set. Apache lines have no `Accept-Language`,
 content type or login state: content types are guessed from the path and
 editors count as visitors.

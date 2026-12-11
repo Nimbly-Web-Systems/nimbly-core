@@ -187,7 +187,7 @@ function stats_rollup(?string $today = null, bool $rebuild = false, ?string $tmp
         $months = $rebuild ? stats_raw_months($stats_dir) : array_unique(array_map(fn($date) => substr($date, 0, 7), $dates));
         foreach ($months as $month) {
             stats_write_month($month, $stats_dir, $key, $rebuild ? null : array_values(array_filter(
-                $dates, fn($date) => str_starts_with($date, $month))));
+                $dates, fn($date) => str_starts_with($date, $month))), stats_apache_watermark($tmp_dir));
         }
         foreach (array_unique(array_map(fn($month) => substr($month, 0, 4), $months)) as $year) {
             stats_write_year($year, $stats_dir);
@@ -358,7 +358,8 @@ function stats_running_day(string $running, string $apache, string $cache): arra
     }
     $day = stats_summarize_day(
         [fn() => stats_read_running_lines($running), fn() => stats_read_running_lines($apache)],
-        is_file($apache)
+        is_file($apache),
+        stats_apache_watermark(dirname($cache))
     );
     @file_put_contents($cache, json_encode($day));
     return $day;
@@ -378,7 +379,7 @@ function stats_raw_months(string $stats_dir): array
 }
 
 /** Refreshes the given days (all days of the month when null) in the month file. */
-function stats_write_month(string $month, string $stats_dir, string $key, ?array $dates): void
+function stats_write_month(string $month, string $stats_dir, string $key, ?array $dates, int $assets_until = PHP_INT_MAX): void
 {
     $path = $stats_dir . '/months/' . $month . '.json';
     $existing = is_file($path) ? json_decode((string)file_get_contents($path), true) : null;
@@ -395,7 +396,8 @@ function stats_write_month(string $month, string $stats_dir, string $key, ?array
         $apache = stats_raw_path($stats_dir, $date, 'apache');
         $days[$date] = stats_summarize_day(
             [fn() => stats_read_lines($app, $key), fn() => stats_read_lines($apache, $key)],
-            is_file($apache)
+            is_file($apache),
+            $assets_until
         );
     }
     ksort($days);
@@ -410,11 +412,19 @@ function stats_write_json(string $path, array $data): void
     rename($tmp, $path);
 }
 
+/** Time of the last imported Apache line: styling and scripts requested after it are not known yet. */
+function stats_apache_watermark(string $tmp_dir): int
+{
+    $file = $tmp_dir . '/apache.watermark';
+    return is_file($file) ? (int)file_get_contents($file) : PHP_INT_MAX;
+}
+
 /**
  * Two streaming passes: first per-IP behaviour, then classified totals.
+ * Page views up to $assets_until are judged on whether the browser loaded styling or scripts.
  * @param callable[] $readers each returns an iterable of entries
  */
-function stats_summarize_day(array $readers, bool $enriched): array
+function stats_summarize_day(array $readers, bool $enriched, int $assets_until = PHP_INT_MAX): array
 {
     $behaviour = [];
     foreach ($readers as $reader) {
@@ -437,7 +447,7 @@ function stats_summarize_day(array $readers, bool $enriched): array
                 continue;
             }
             $seen = $behaviour[$entry['ip'] ?? ''] ?? [];
-            stats_count_entry($day, $visitors, $entry, stats_classify($entry, $seen, $enriched), (string)($seen['tags'][(string)($entry['ua'] ?? '')] ?? ''));
+            stats_count_entry($day, $visitors, $entry, stats_classify($entry, $seen, $enriched ? $assets_until : 0), (string)($seen['tags'][(string)($entry['ua'] ?? '')] ?? ''));
         }
     }
     $day['visitors'] = count($visitors);
@@ -581,7 +591,7 @@ function stats_increment(array &$counts, string $key): void
 }
 
 /** @return array{group: string, name: string} */
-function stats_classify(array $entry, array $behaviour = [], bool $enriched = false): array
+function stats_classify(array $entry, array $behaviour = [], int $assets_until = 0): array
 {
     if (!empty($entry['u'])) {
         return ['group' => 'editor', 'name' => 'editor'];
@@ -610,23 +620,11 @@ function stats_classify(array $entry, array $behaviour = [], bool $enriched = fa
     if ($no_language || max($behaviour['minutes'] ?? [0]) > STATS_BURST_PER_MINUTE) {
         return ['group' => 'suspect', 'name' => 'suspect'];
     }
-    // Styling and scripts are cached for long, so only an old browser that loaded none of them all day is a bot.
-    if ($enriched && empty($behaviour['assets'][$ua]) && stats_outdated_browser($ua)) {
-        return ['group' => 'bot', 'name' => 'old browser'];
+    // A real browser loads the page's styling or scripts; Apache logs those, so only judge what it has imported.
+    if (empty($behaviour['assets'][$ua]) && (strtotime((string)($entry['t'] ?? '')) ?: PHP_INT_MAX) <= $assets_until) {
+        return ['group' => 'bot', 'name' => 'page only'];
     }
     return ['group' => 'human', 'name' => 'human'];
-}
-
-/** A browser three or more years old, or no known browser engine at all. */
-function stats_outdated_browser(string $ua): bool
-{
-    foreach (['/(?:iPhone|iPad|CPU) OS (\d+)_/' => 16, '/(?:Chrome|CriOS)\/(\d+)/' => 110,
-        '/(?:Firefox|FxiOS)\/(\d+)/' => 110, '/Version\/(\d+)[\d.]* .*Safari/' => 16] as $pattern => $current) {
-        if (preg_match($pattern, $ua, $version)) {
-            return (int)$version[1] < $current;
-        }
-    }
-    return true;
 }
 
 function stats_match_agent(string $ua, array $agents): ?string

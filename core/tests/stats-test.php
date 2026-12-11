@@ -72,10 +72,10 @@ stats_assert(stats_classify(stats_test_entry(['ua' => 'curl/8.7.1', 'al' => ''])
 stats_assert(stats_classify(stats_test_entry(['ua' => 'curl/8.7.1', 'p' => '/v1/.env']))['group'] === 'scanner', 'probing tool is scanner');
 stats_assert(stats_classify(stats_test_entry(['p' => '/.aws/.env']))['group'] === 'scanner', 'probe path with browser agent is scanner');
 stats_assert(stats_classify(stats_test_entry(), ['probes' => 5])['group'] === 'scanner', 'every request of a probing ip is scanner');
-$old_ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 Mobile/15E148 Safari/604.1';
-stats_assert(stats_classify(stats_test_entry(['ua' => $old_ua]), [], true)['name'] === 'old browser', 'old browser without styling or scripts is a bot');
-stats_assert(stats_classify(stats_test_entry(['ua' => $old_ua]), ['assets' => [$old_ua => true]], true)['group'] === 'human', 'old browser that loads styling is human');
-stats_assert(stats_classify(stats_test_entry(['ua' => $old_ua]))['group'] === 'human' && stats_classify(stats_test_entry(), [], true)['group'] === 'human', 'rule needs the apache enrichment and an old browser');
+$at = strtotime('2026-09-23T10:00:00+02:00');
+stats_assert(stats_classify(stats_test_entry(), [], $at)['name'] === 'page only', 'browser that loads no styling or scripts is a bot');
+stats_assert(stats_classify(stats_test_entry(), ['assets' => [stats_test_entry()['ua'] => true]], $at)['group'] === 'human', 'browser that loads styling is human');
+stats_assert(stats_classify(stats_test_entry(), [], $at - 1)['group'] === 'human' && stats_classify(stats_test_entry())['group'] === 'human', 'not judged after the last imported apache line or without apache lines');
 stats_assert(stats_classify(stats_test_entry(['al' => '']))['group'] === 'suspect', 'browser agent without language is suspect');
 stats_assert(stats_classify(stats_test_entry(['al' => '', 'src' => 'apache']))['group'] === 'human', 'apache lines not judged on language');
 stats_assert(stats_classify(stats_test_entry(), ['minutes' => ['x' => 500]])['group'] === 'suspect', 'burst rate is suspect');
@@ -111,7 +111,8 @@ stats_record(stats_test_entry(['t' => '2026-09-22T10:00:00+02:00']), $tmp, 10);
 stats_record(stats_test_entry(['t' => '2026-09-22T10:00:01+02:00']), $tmp, 10);
 stats_record(stats_test_entry(['t' => '2026-09-22T10:00:02+02:00']), $tmp, 10);
 stats_assert(filesize($tmp . '/overflow-2026-09-22.log') === 2, 'requests beyond the cap only counted');
-file_put_contents($tmp . '/apache-2026-09-23.log', json_encode(stats_test_entry(['p' => '/app.css', 'ct' => 'text/css', 'al' => '', 'src' => 'apache'])) . "\n");
+file_put_contents($tmp . '/apache-2026-09-23.log', json_encode(stats_test_entry(['p' => '/app.css', 'ct' => 'text/css', 'al' => '', 'src' => 'apache'])) . "\n"
+    . json_encode(stats_test_entry(['ip' => '203.0.113.2', 'ua' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1', 'p' => '/app.js', 'ct' => 'text/javascript', 'al' => '', 'src' => 'apache'])) . "\n");
 
 $key = random_bytes(32);
 $archived = stats_rollup('2026-09-24', false, $tmp, $out, $key);
@@ -132,7 +133,7 @@ foreach (glob($out . '/{months,years}/*.json', GLOB_BRACE) as $json) {
 
 $month = json_decode(file_get_contents($out . '/months/2026-09.json'), true);
 $day = $month['days']['2026-09-23'];
-stats_assert($day['requests'] === 8 && $day['enriched'] === true, 'app and apache requests counted');
+stats_assert($day['requests'] === 9 && $day['enriched'] === true, 'app and apache requests counted');
 stats_assert($day['pageviews'] === 3 && $day['visitors'] === 2, 'human pageviews and visitors');
 stats_assert($day['paths']['/news']['views'] === 2 && $day['paths']['/news']['hits'] === 3, 'per-path views and hits without query');
 stats_assert(($day['bots']['Googlebot'] ?? 0) === 1 && ($day['class']['scanner'] ?? 0) === 1, 'bots and scanners');
@@ -143,18 +144,18 @@ stats_assert($day['device'] === ['desktop' => 2, 'mobile' => 1], 'devices of hum
 stats_assert($month['days']['2026-09-22']['overflow'] === 2, 'overflow survives in the raw archive');
 stats_assert($day['sources'] === ['direct' => 2] && array_sum($day['hour_sources']['08']) === 2, 'one source per visitor, per hour');
 // Fixture times are 10:00+02:00, which is 08 UTC.
-stats_assert($day['hours'] === ['08' => ['bots' => 1, 'pageviews' => 3, 'requests' => 8, 'scanners' => 1, 'visitors' => 2]], 'hourly counts in UTC');
+stats_assert($day['hours'] === ['08' => ['bots' => 1, 'pageviews' => 3, 'requests' => 9, 'scanners' => 1, 'visitors' => 2]], 'hourly counts in UTC');
 
 $year = json_decode(file_get_contents($out . '/years/2026.json'), true);
 $september = $year['months']['2026-09'];
-stats_assert($september['days'] === 2 && $september['requests'] === 9 && $september['visits'] === 3, 'month counts summed from days');
+stats_assert($september['days'] === 2 && $september['requests'] === 10 && $september['visits'] === 3, 'month counts summed from days');
 stats_assert($september['paths']['/news'] === ['hits' => 3, 'ms' => 60, 'status' => ['200' => 3], 'views' => 2], 'complete path counts per month');
 stats_assert($september['bots']['Googlebot'] === 1 && $september['enriched_days'] === 1, 'bots and enriched days per month');
-stats_assert($year['total']['requests'] === 9 && !is_file($out . '/summary.json'), 'year total, no summary file');
+stats_assert($year['total']['requests'] === 10 && !is_file($out . '/summary.json'), 'year total, no summary file');
 
 $recent = stats_recent_days(4, '2026-09-24', $tmp, $out);
 stats_assert(array_keys($recent) === ['2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24'], 'recent days oldest first');
-stats_assert($recent['2026-09-21'] === null && $recent['2026-09-23']['requests'] === 8, 'archived days from month file');
+stats_assert($recent['2026-09-21'] === null && $recent['2026-09-23']['requests'] === 9, 'archived days from month file');
 stats_assert($recent['2026-09-24']['requests'] === 1 && is_file($tmp . '/cache-2026-09-24.json'), 'today counted from running log and cached');
 
 // Idempotence: a rebuild from raw produces the same files, and late lines are appended.
@@ -164,9 +165,9 @@ stats_assert(file_get_contents($out . '/months/2026-09.json') === $before, 'rebu
 stats_record(stats_test_entry(['t' => '2026-09-23T23:59:59+02:00', 'p' => '/late']), $tmp, 1000000);
 stats_rollup('2026-09-24', false, $tmp, $out, $key);
 $month = json_decode(file_get_contents($out . '/months/2026-09.json'), true);
-stats_assert($month['days']['2026-09-23']['requests'] === 9, 'late line appended to existing archive');
+stats_assert($month['days']['2026-09-23']['requests'] === 10, 'late line appended to existing archive');
 $year = json_decode(file_get_contents($out . '/years/2026.json'), true);
-stats_assert($year['months']['2026-09']['requests'] === 10, 'year file follows late lines');
+stats_assert($year['months']['2026-09']['requests'] === 11, 'year file follows late lines');
 
 // A second rollup while one holds the lock does nothing.
 $lock = fopen($tmp . '/rollup.lock', 'c');
