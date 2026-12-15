@@ -115,5 +115,16 @@ data_meta_embedded_schema_assert(
     'a resource with a real external .meta must not fall back to embedded schema'
 );
 
+// The media library's captions translate on every site: without fields of its own,
+// .files_meta gets core's title and description with AI prompts in the site languages.
+mkdir("$fixture/.files_meta", 0755, true);
+file_put_contents("$fixture/.files_meta/.meta", json_encode(['fields' => false]));
+$files_meta = data_meta('.files_meta');
+data_meta_embedded_schema_assert(
+    !empty($files_meta['fields']['title']['ai_prompts']) && !empty($files_meta['fields']['description']['ai_prompts'])
+        && $files_meta['languages'] === ['en', 'nl', 'de'],
+    '.files_meta without fields must get the core caption fields in the site languages'
+);
+
 data_meta_embedded_schema_remove_fixture($fixture);
 echo "Data meta embedded schema tests passed.\n";

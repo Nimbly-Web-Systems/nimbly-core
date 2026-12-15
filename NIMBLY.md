@@ -3995,13 +3995,20 @@ Every uploaded file has a corresponding metadata record in `.files_meta/{uuid}`.
 |---|---|
 | `uuid` | File UUID — MD5 checksum of the file content |
 | `name` | Original filename (e.g. `KH-Menukaart.pdf`) |
-| `title` | Admin-set display title (e.g. `KetelHuis Menukaart`) — may be empty |
+| `title` | Admin-set display title per language (e.g. `{"en": "KetelHuis Menu", "nl": "KetelHuis Menukaart"}`) — may be empty |
+| `description` | Admin-set description per language — may be empty |
 | `type` | MIME type (e.g. `application/pdf`, `image/jpeg`) |
 | `size` | File size in bytes |
 
 When displaying a file reference stored as a UUID (e.g. in page settings or a resource field), always read the display name and type from `.files_meta`, not from the UUID itself. In templates, `nb.media_library.unfiltered` contains the full `.files_meta` records loaded at page init — use this for client-side display without extra API calls.
 
 Prefer `title` over `name` as the user-facing display label; fall back to `name` when `title` is empty.
+
+The caption fields need no setup. When a site's `.files_meta/.meta` declares no fields, `data_meta()` supplies core's `title` and `description` (per site language, with `ai_prompts`), so the Translate with AI button in the media library works on every multilingual site. A site that declares its own `.files_meta` fields keeps them; they replace the default, for example to change the prompts:
+
+```json
+{"fields": {"title": {"type": "text", "i18n": true, "ai_prompts": {"_all": ["Translate the title of a product photo."]}}}, "languages": "site"}
+```
 
 ### Image serving
 

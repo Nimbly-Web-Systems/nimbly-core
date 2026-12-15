@@ -1418,6 +1418,41 @@ function data_resources_list()
 }
 
 /**
+ * The media library's caption fields, for a site whose `.files_meta/.meta` declares none:
+ * a title and a description per site language, which the Translate with AI button fills.
+ */
+function data_files_meta_default(): array
+{
+    return [
+        'fields' => [
+            'title' => [
+                'type' => 'text',
+                'name' => 'Title',
+                'i18n' => true,
+                'ai_label' => 'Translate with AI',
+                'ai_prompts' => ['_all' => [
+                    'Translate the title of an image or file in a media library.',
+                    'Keep it short: a caption, not a sentence.',
+                    'Preserve proper names unchanged unless the target language has an established localized name.',
+                ]],
+            ],
+            'description' => [
+                'type' => 'textarea',
+                'name' => 'Description',
+                'i18n' => true,
+                'ai_label' => 'Translate with AI',
+                'ai_prompts' => ['_all' => [
+                    'Translate the description of an image or file in a media library.',
+                    'Preserve the meaning without adding information.',
+                    'Your style is concise, accurate and natural.',
+                ]],
+            ],
+        ],
+        'languages' => 'site',
+    ];
+}
+
+/**
  * Returns metadata configuration for a resource.
  * Uses static cache to avoid repeated disk reads.
  * If no metadata file exists, builds default metadata and creates `.meta`.
@@ -1447,6 +1482,9 @@ function data_meta($resource, $uuid = null)
     } else {
         $meta = ['fields' => false];
         data_create($resource, ".meta", $meta);
+    }
+    if ($resource === '.files_meta' && empty($meta['fields'])) {
+        $meta = array_merge($meta, data_files_meta_default());
     }
     if (empty($meta['fields']) && $uuid !== null && data_exists($resource, $uuid)) {
         $record = data_read($resource, $uuid);
