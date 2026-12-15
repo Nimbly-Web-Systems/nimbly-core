@@ -129,8 +129,13 @@
             <div class="form-control mb-4">
                 <label for="nb_media_title" class="label py-1">
                     <span class="label-text text-xs">[#text Title#]</span>
+                    <span class="label-text-alt text-xs text-neutral-500" aria-live="polite">
+                        <span x-show="caption_state === 'saving'" x-cloak class="inline-flex items-center gap-1"><span class="loading loading-spinner loading-xs"></span>[#text Saving#]</span>
+                        <span x-show="caption_state === 'saved'" x-cloak class="text-success">[#text Saved#] ✓</span>
+                        <span x-show="caption_state === 'error'" x-cloak class="text-error">[#text Not saved#]</span>
+                    </span>
                 </label>
-                <input type="text" x-model="file_info.title[caption_lang]" class="input input-bordered input-sm w-full bg-neutral-50" id="nb_media_title"
+                <input type="text" x-model="file_info.title[caption_lang]" @input.debounce.800ms="autosave_caption()" @blur="autosave_caption()" class="input input-bordered input-sm w-full bg-neutral-50" id="nb_media_title"
                     placeholder="[#text Title#]" />
             </div>
 
@@ -139,11 +144,10 @@
                 <label for="nb_media_description" class="label py-1">
                     <span class="label-text text-xs">[#text Description#]</span>
                 </label>
-                <textarea x-model="file_info.description[caption_lang]" class="textarea textarea-bordered w-full bg-neutral-50 text-xs" id="nb_media_description" rows="3" placeholder="[#text Description#]"></textarea>
+                <textarea x-model="file_info.description[caption_lang]" @input.debounce.800ms="autosave_caption()" @blur="autosave_caption()" class="textarea textarea-bordered w-full bg-neutral-50 text-xs" id="nb_media_description" rows="3" placeholder="[#text Description#]"></textarea>
             </div>
 
-            <button class="[#btn-class-primary#] my-4" @click="save_media"
-                x-show="typeof hide_save_button === 'undefined'">[#text Save#]</button>
+            <div class="mb-4"></div>
 
             <!-- document template picker -->
             <template x-if="file_type() === 'doc' && typeof hide_save_button !== 'undefined'">

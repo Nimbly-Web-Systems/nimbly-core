@@ -20,6 +20,8 @@ var nb_media_library = {
     _original_description: null,
     caption_lang: null,
     ai_busy_caption: null,
+    // '', 'saving', 'saved' or 'error': shown next to the caption fields
+    caption_state: '',
     embed_info: {
         active: 'vimeo',
         vimeo: {
@@ -350,6 +352,11 @@ var nb_media_library = {
     // page[ix], unfiltered[]), and normalizing title/description in place
     // would silently corrupt those other views too.
     _load_file_info(info) {
+        // a caption still being typed is saved before another file is opened
+        if (this.file_info && this._file_info_changed()) {
+            this.save_caption();
+        }
+        this.caption_state = '';
         this.file_info = {
             ...info,
             title: this._normalize_i18n_field(info.title),
@@ -362,15 +369,39 @@ var nb_media_library = {
     switch_caption_lang(lang) {
         this.caption_lang = lang;
     },
-    // Same PUT as save_media(), but without the "Saved" toast — used
-    // internally where persisting is an implementation detail of some
-    // other action (like translating) rather than something the editor
-    // asked for directly.
-    _save_media_silent() {
-        return nb.api.put(nb.base_url + "/api/v1/.files_meta/" + this.file_info.uuid, {
-            title: this.file_info.title,
-            description: this.file_info.description,
+    // Captions save themselves: while typing (debounced in the template), after an AI translation
+    // and before another file is opened. The state next to the fields says when it is done.
+    save_caption() {
+        const info = this.file_info;
+        const title = JSON.stringify(info.title);
+        const description = JSON.stringify(info.description);
+        this.caption_state = 'saving';
+        return nb.api.put(nb.base_url + "/api/v1/.files_meta/" + info.uuid, {
+            title: info.title,
+            description: info.description,
+        }).then((data) => {
+            const current = this.file_info === info;
+            if (!data.success) {
+                if (current) this.caption_state = 'error';
+                nb.notify(data.message);
+                return data;
+            }
+            this.sync_caption(info);
+            if (current) {
+                this._original_title = title;
+                this._original_description = description;
+                this.caption_state = 'saved';
+            }
+            return data;
+        }).catch((err) => {
+            if (this.file_info === info) this.caption_state = 'error';
+            nb.notify(err.message || 'Could not save');
         });
+    },
+    autosave_caption() {
+        if (this.file_info && this._file_info_changed()) {
+            this.save_caption();
+        }
     },
     // Matches the article field-translate buttons: only offered, and only
     // ever fills, an empty field — never overwrites something an editor
@@ -393,7 +424,7 @@ var nb_media_library = {
             return;
         }
         this.ai_busy_caption = lang;
-        this._save_media_silent()
+        this.save_caption()
             .then(() =>
                 Promise.all(
                     fields.map((field) =>
@@ -415,6 +446,7 @@ var nb_media_library = {
                         this.file_info[field][lang] = data.completion;
                     }
                 });
+                this.autosave_caption();
             })
             .catch((err) => {
                 this.ai_busy_caption = null;
@@ -470,24 +502,12 @@ var nb_media_library = {
         });
     },
     // the grid and search read the list records, file_info is a copy
-    sync_caption() {
-        const file = this.unfiltered.find((f) => f.uuid === this.file_info.uuid);
+    sync_caption(info = this.file_info) {
+        const file = this.unfiltered.find((f) => f.uuid === info.uuid);
         if (file) {
-            file.title = { ...this.file_info.title };
-            file.description = { ...this.file_info.description };
+            file.title = { ...info.title };
+            file.description = { ...info.description };
         }
-    },
-    save_media() {
-        return nb.api.put(nb.base_url + "/api/v1/.files_meta/" + this.file_info.uuid, {
-            title: this.file_info.title,
-            description: this.file_info.description
-        }).then((data) => {
-            if (data.success) {
-                nb.notify(nb.text.saved);
-                this.sync_caption();
-            }
-            return data;
-        })
     }
 };
 
