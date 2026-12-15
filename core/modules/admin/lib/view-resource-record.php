@@ -27,26 +27,33 @@ function view_resource_record_sc($params)
         ? array_values(array_filter($languages, 'is_string'))
         : [];
     $default_language = $translation_languages[0] ?? '';
-    $rows = '';
-    foreach ($fields as $field_id => $field) {
-        if (!is_array($field)) {
-            continue;
+    load_library('field-groups');
+    $sections = '';
+    foreach (field_groups_layout($fields, $meta['groups'] ?? []) as $section) {
+        $rows = '';
+        foreach ($section['fields'] as $field_id => $field) {
+            if (!is_array($field)) {
+                continue;
+            }
+            if (view_resource_record_field_is_i18n((string)$field_id, $field, $i18n_fields)) {
+                $field['i18n'] = true;
+            }
+            if (in_array((string)$field_id, $encrypted_fields, true)) {
+                $field['encrypted'] = true;
+            }
+            $rows .= view_resource_record_row(
+                (string)$field_id,
+                $field,
+                $record[$field_id] ?? null,
+                $translation_languages
+            );
         }
-        if (view_resource_record_field_is_i18n((string)$field_id, $field, $i18n_fields)) {
-            $field['i18n'] = true;
-        }
-        if (in_array((string)$field_id, $encrypted_fields, true)) {
-            $field['encrypted'] = true;
-        }
-        $rows .= view_resource_record_row(
-            (string)$field_id,
-            $field,
-            $record[$field_id] ?? null,
-            $translation_languages
-        );
+        $sections .= $section['key'] === null
+            ? view_resource_record_list($rows)
+            : view_resource_record_section($section['name'], $rows, !$section['collapsed']);
     }
 
-    $rows .= view_resource_record_row('uuid', ['name' => 'UUID', 'type' => 'text'], $uuid);
+    $sections .= view_resource_record_section('Record', view_resource_record_system_rows($uuid, $record), false);
 
     $tabs = view_resource_record_translation_tabs($translation_languages, $default_language);
     if ($tabs !== '') {
@@ -55,9 +62,7 @@ function view_resource_record_sc($params)
 
     $details = '<div class="rounded-md bg-neutral-50 p-3 shadow-md sm:p-4 md:p-6 lg:p-8 xl:p-10">'
         . $tabs
-        . '<dl class="max-w-3xl divide-y divide-neutral-200 pr-12">'
-        . $rows
-        . '</dl>'
+        . '<div class="max-w-3xl space-y-4 pr-12">' . $sections . '</div>'
         . '</div>';
     if ($tabs === '') {
         return $details;
@@ -70,6 +75,34 @@ function view_resource_record_sc($params)
     return '<div' . $alpine . '>'
         . $details
         . '</div>';
+}
+
+function view_resource_record_list(string $rows): string
+{
+    return '<dl class="divide-y divide-neutral-200">' . $rows . '</dl>';
+}
+
+function view_resource_record_section(string $name, string $rows, bool $open): string
+{
+    return '<details class="collapse collapse-arrow rounded-md border border-neutral-200 bg-white"' . ($open ? ' open' : '') . '>'
+        . '<summary class="collapse-title text-sm font-semibold text-neutral-700">' . view_resource_record_text($name) . '</summary>'
+        . '<div class="collapse-content">' . view_resource_record_list($rows) . '</div>'
+        . '</details>';
+}
+
+/** Core writes these on every record: shown in the collapsed Record section. */
+function view_resource_record_system_rows(string $uuid, array $record): string
+{
+    $rows = view_resource_record_row('uuid', ['name' => 'UUID', 'type' => 'text'], $uuid);
+    foreach (['_created' => 'Created', '_modified' => 'Modified'] as $key => $name) {
+        $time = $record[$key] ?? null;
+        $value = is_numeric($time) ? date('Y-m-d H:i', (int)$time) : null;
+        $rows .= view_resource_record_row($key, ['name' => $name, 'type' => 'text'], $value);
+    }
+    foreach (['_created_by' => 'Created by', '_modified_by' => 'Modified by'] as $key => $name) {
+        $rows .= view_resource_record_row($key, ['name' => $name, 'type' => 'text'], view_resource_record_user($record[$key] ?? null));
+    }
+    return $rows;
 }
 
 function view_resource_record_field_is_i18n(string $field_id, array $field, $i18n_fields): bool
@@ -311,4 +344,17 @@ function view_resource_record_base_url(): string
 function view_resource_record_text(string $key): string
 {
     return htmlspecialchars(t($key), ENT_QUOTES, 'UTF-8');
+}
+
+/** _created_by/_modified_by hold md5 of the username, the users record key; writes by no one logged in (jobs, command line, sign-ups) show as System. */
+function view_resource_record_user($hash): ?string
+{
+    if (!is_string($hash) || $hash === '') {
+        return null;
+    }
+    if ($hash === md5('') || $hash === md5('anonymous')) {
+        return t('System');
+    }
+    $user = data_exists('users', $hash) ? data_read('users', $hash) : null;
+    return is_array($user) && !empty($user['email']) ? (string)$user['email'] : $hash;
 }

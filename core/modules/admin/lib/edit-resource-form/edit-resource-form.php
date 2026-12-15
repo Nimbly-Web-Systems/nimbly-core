@@ -32,6 +32,7 @@ function edit_resource_form_sc($params)
         'name'       => 'edit_resource_' . $resource,
         'resource'   => $resource,
         'fields'     => $meta['fields'],
+        'groups'     => $meta['groups'] ?? [],
         'form_class' => 'w-full max-w-3xl',
         'content_class' => 'pr-12',
         'actions_align' => 'start',

@@ -47,6 +47,7 @@ function build_form_sc($params)
             'name' => is_string($name) && $name !== '' ? $name : ($uuid ?: $resource),
             'resource' => $resource,
             'fields' => $meta['fields'],
+            'groups' => $meta['groups'] ?? [],
             'form_class' => get_param_value($params, 'form-class', null),
             'actions_align' => get_param_value($params, 'actions-align', 'center'),
             'buttons' => [['type' => 'submit', 'title' => 'Save']],
@@ -113,19 +114,30 @@ function build_form($form_def, $params = [], $uuid = null)
     if ($uuid) {
         set_variable('nb_form_edit', 'true');
     }
-    foreach ($fields as $key => $def) {
-        $type = $def['type'] ?? 'text';
-        if ($type === 'group_end') {
-            echo run_buffered(dirname(__FILE__) . '/fgroup.end.tpl');
-            continue;
+    load_library('field-groups');
+    foreach (field_groups_layout($fields, $form_def['groups'] ?? []) as $section) {
+        if ($section['key'] !== null) {
+            set_variable('_fsection_title', htmlspecialchars(t($section['name']), ENT_QUOTES, 'UTF-8'), true);
+            set_variable('_fsection_open', field_groups_starts_open($section) ? ' open' : '', true);
+            echo run_buffered(dirname(__FILE__) . '/fsection.start.tpl');
         }
-        set_variable('_ftitle', $def['name']);
-        if ($type === 'group_start') {
-            echo run_buffered(dirname(__FILE__) . '/fgroup.start.tpl');
-            continue;
-        }
+        foreach ($section['fields'] as $key => $def) {
+            $type = $def['type'] ?? 'text';
+            if ($type === 'group_end') {
+                echo run_buffered(dirname(__FILE__) . '/fgroup.end.tpl');
+                continue;
+            }
+            set_variable('_ftitle', $def['name']);
+            if ($type === 'group_start') {
+                echo run_buffered(dirname(__FILE__) . '/fgroup.start.tpl');
+                continue;
+            }
 
-        _bf_render_field($key, $def, $uuid, null, null, $field_wrapper_class, $fields);
+            _bf_render_field($key, $def, $uuid, null, null, $field_wrapper_class, $fields);
+        }
+        if ($section['key'] !== null) {
+            echo run_buffered(dirname(__FILE__) . '/fsection.end.tpl');
+        }
     }
     if ($uuid) {
         set_variable('nb_form_edit', 'false');

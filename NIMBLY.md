@@ -1256,6 +1256,7 @@ Common options per field:
 | `multi` | boolean | Allow multiple values |
 | `i18n` | boolean | Translate per language |
 | `accept` | string | File type restriction for image/file fields |
+| `group` | string | Key of a section in the root `groups` map: the admin view and the add and edit forms show the field in that section. See Field groups below. Not the `group` field *type*, which is a repeating set of sub-fields. |
 
 **HTML fields** must explicitly use one of two configurations:
 
@@ -1447,6 +1448,7 @@ the resource retains simple scalar coordinates:
 | `events` | Resource lifecycle event declarations. Supported keys: `create`, `update`, `delete`. Values are arrays of named events or `job:<type>` queue entries. See below. |
 | `splitdir` | Boolean. When `true`, records are stored in a two-level subdirectory tree by UUID prefix for filesystem performance at scale (> ~10,000 records). See API > Scalability. |
 | `index` | Array of field names to index. Creates fast lookup paths for those fields. See Indexes below. |
+| `groups` | Sections for the admin view and forms: `{"<key>": {"name": "...", "collapsed": true}}`, joined by fields with `"group": "<key>"`. See Field groups. |
 | `upsert` | Boolean. When `true`, `data_update()` (and therefore `PUT /api/v1/{resource}/{uuid}`) creates a missing record instead of failing. Use only for key-value-style resources where "record may not exist yet" is the normal, expected state (e.g. core's `.config`, used for per-page settings) — not for regular content resources, where updating a non-existent record should stay an error. |
 | `self_edit` | `users` only. Comma-separated fields a user may save on their own record through `PUT /api/v1/users/{uuid}`. Default: `name`. Anyone who may edit users (`edit-users`, `manage-users`, admin) saves every field. |
 | `hidden` | Comma-separated fields the API never returns: not in a list, a single record, the answer to a create or update, or an export. They are still stored and saved as usual; read them in PHP with `data_read()`. Fields named in `encrypt` are always hidden. For `users`, `password`, `salt`, `api`, `password_reset_token` and `change_email_token` are hidden by core, whatever the `.meta` says. |
@@ -1531,9 +1533,32 @@ Core ships one job for use in a `.meta`: `job:document-cover`. On create and upd
 
 `generate_uuid()` (`core/lib/util.php`) gives every record 80 random bits in base 36, up to 16 characters (`1ztuvo56o5vze6t0`): unique within Nimbly, not an RFC 4122 UUID. The id is the file name and never changes, so a record keeps its id across development, staging, production, Git, exports and imports, and `select` references stay valid wherever data moves; there are no auto-increment numbers to renumber. A create with an existing id answers `RESOURCE_EXISTS`. A caller may set its own id (`POST /api/v1/<resource>/<id>`). Public URLs use an indexed slug, not the id.
 
+### Field groups
+
+A long record reads better in sections. A field joins a section with `"group": "<key>"`; the root `groups` map names each section and can start it collapsed:
+
+```json
+"fields": {
+  "name": {"type": "text", "name": "Name"},
+  "city": {"type": "text", "name": "City", "group": "contact"},
+  "winback_ok": {"type": "boolean", "name": "Winback approved", "group": "reminders"},
+  "reminder_30d_sent": {"type": "date", "name": "30-day reminder sent", "group": "reminders"}
+},
+"groups": {
+  "contact": {"name": "Contact"},
+  "reminders": {"name": "Membership reminders", "collapsed": true}
+}
+```
+
+The admin record view and the add and edit forms (`build_form()`, so also `[#build-form resource=...#]`) show each group as a section that opens and closes. A group sits where its first field is and gathers all its fields there; fields without a group keep their place. Without a `groups` entry the section is named from its key and starts open. A collapsed section still starts open in a form when one of its fields is `required`. Grouping changes only the layout: the fields stay ordinary fields for validation, the API, history and the overview table, and everyone who may edit the record can edit them. The layout comes from `field_groups_layout()` in `core/lib/field-groups.php`.
+
+Use it for fields people rarely need, such as flags a job sets or data kept from an old system: they stay editable, so a mistake can be corrected, and history shows who changed what.
+
+`group_start` / `group_end` (see Forms > Grouping fields) is something else: a heading inside a public form definition file, not a resource `.meta`.
+
 ### System fields (auto-managed)
 
-Every record automatically has: `uuid`, `_created`, `_modified`, `_created_by`, `_modified_by`. Never define these in `.meta`.
+Every record automatically has: `uuid`, `_created`, `_modified`, `_created_by`, `_modified_by`. Never define these in `.meta`. The admin record view shows them in a collapsed **Record** section at the bottom, with the author's email for a user and `System` for writes by no one logged in (jobs, the command line, public sign-ups).
 
 ### Hidden resources
 

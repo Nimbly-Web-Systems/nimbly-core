@@ -46,6 +46,7 @@ function add_resource_form_sc($params)
         'name'                => 'add_resource_' . $resource,
         'resource'            => $resource,
         'fields'              => $meta['fields'],
+        'groups'              => $meta['groups'] ?? [],
         'form_class'          => 'w-full max-w-3xl',
         'redirect_on_success' => true,
         // Authenticated admin page, not a public submission form.
