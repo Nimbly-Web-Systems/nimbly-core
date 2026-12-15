@@ -119,6 +119,8 @@ function build_form($form_def, $params = [], $uuid = null)
         if ($section['key'] !== null) {
             set_variable('_fsection_title', htmlspecialchars(t($section['name']), ENT_QUOTES, 'UTF-8'), true);
             set_variable('_fsection_open', field_groups_starts_open($section) ? ' open' : '', true);
+            $summary = $uuid ? field_groups_summary($section, (array)get_variable('record', []), $form_def['groups'] ?? []) : '';
+            set_variable('_fsection_summary', $summary === '' ? '' : ' · ' . htmlspecialchars($summary, ENT_QUOTES, 'UTF-8'), true);
             echo run_buffered(dirname(__FILE__) . '/fsection.start.tpl');
         }
         foreach ($section['fields'] as $key => $def) {

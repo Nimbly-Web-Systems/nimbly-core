@@ -6,6 +6,11 @@
 
 require_once dirname(__DIR__) . '/lib/field-groups.php';
 
+function t($text)
+{
+    return $text;
+}
+
 function field_groups_assert($ok, $label)
 {
     if (!$ok) {
@@ -32,5 +37,17 @@ field_groups_assert(field_groups_layout($fields)[0]['key'] === null, 'works with
 field_groups_assert(!field_groups_starts_open($sections[1]), 'collapsed group starts closed');
 $sections[1]['fields']['sent_b']['required'] = true;
 field_groups_assert(field_groups_starts_open($sections[1]), 'collapsed group with a required field starts open');
+
+$deceased = field_groups_layout([
+    'deceased' => ['type' => 'boolean', 'name' => 'Deceased', 'group' => 'd'],
+    'deceased_on' => ['type' => 'date', 'name' => 'Deceased on', 'group' => 'd'],
+    'note' => ['type' => 'textarea', 'name' => 'Note', 'group' => 'd'],
+])[0];
+$groups = ['d' => ['summary' => ['deceased_on', 'deceased']]];
+field_groups_assert(field_groups_summary($deceased, ['deceased' => '0', 'deceased_on' => '', 'note' => ' '], $groups) === 'Empty', 'switch off and blank text count as empty');
+field_groups_assert(field_groups_summary($deceased, ['deceased' => true, 'deceased_on' => '2024-03-11'], $groups) === 'Deceased on: 2024-03-11', 'first filled summary field with its name');
+field_groups_assert(field_groups_summary($deceased, ['deceased' => true], $groups) === 'Deceased', 'switch that is on shows its name');
+field_groups_assert(field_groups_summary($deceased, ['note' => 'x'], $groups) === '', 'filled but no summary field filled says nothing');
+field_groups_assert(field_groups_summary($deceased, ['note' => 'x']) === '', 'no summary configured says nothing when filled');
 
 echo "field groups ok\n";

@@ -50,10 +50,16 @@ function view_resource_record_sc($params)
         }
         $sections .= $section['key'] === null
             ? view_resource_record_list($rows)
-            : view_resource_record_section($section['name'], $rows, !$section['collapsed']);
+            : view_resource_record_section($section['name'], $rows, !$section['collapsed'], field_groups_summary($section, $record, $meta['groups'] ?? []));
     }
 
-    $sections .= view_resource_record_section('Record', view_resource_record_system_rows($uuid, $record), false);
+    $modified = $record['_modified'] ?? null;
+    $sections .= view_resource_record_section(
+        'Record',
+        view_resource_record_system_rows($uuid, $record),
+        false,
+        is_numeric($modified) ? t('Modified') . ': ' . date('Y-m-d', (int)$modified) : ''
+    );
 
     $tabs = view_resource_record_translation_tabs($translation_languages, $default_language);
     if ($tabs !== '') {
@@ -82,10 +88,11 @@ function view_resource_record_list(string $rows): string
     return '<dl class="divide-y divide-neutral-200">' . $rows . '</dl>';
 }
 
-function view_resource_record_section(string $name, string $rows, bool $open): string
+function view_resource_record_section(string $name, string $rows, bool $open, string $summary = ''): string
 {
+    $summary = $summary === '' ? '' : '<span class="font-normal text-neutral-500"> · ' . htmlspecialchars($summary, ENT_QUOTES, 'UTF-8') . '</span>';
     return '<details class="collapse collapse-arrow overflow-visible rounded-md border border-neutral-200 bg-white"' . ($open ? ' open' : '') . '>'
-        . '<summary class="collapse-title text-sm font-semibold text-neutral-700">' . view_resource_record_text($name) . '</summary>'
+        . '<summary class="collapse-title text-sm font-semibold text-neutral-700">' . view_resource_record_text($name) . $summary . '</summary>'
         . '<div class="collapse-content">' . view_resource_record_list($rows) . '</div>'
         . '</details>';
 }

@@ -1448,7 +1448,7 @@ the resource retains simple scalar coordinates:
 | `events` | Resource lifecycle event declarations. Supported keys: `create`, `update`, `delete`. Values are arrays of named events or `job:<type>` queue entries. See below. |
 | `splitdir` | Boolean. When `true`, records are stored in a two-level subdirectory tree by UUID prefix for filesystem performance at scale (> ~10,000 records). See API > Scalability. |
 | `index` | Array of field names to index. Creates fast lookup paths for those fields. See Indexes below. |
-| `groups` | Sections for the admin view and forms: `{"<key>": {"name": "...", "collapsed": true}}`, joined by fields with `"group": "<key>"`. See Field groups. |
+| `groups` | Sections for the admin view and forms: `{"<key>": {"name": "...", "collapsed": true, "summary": ["<field>"]}}`, joined by fields with `"group": "<key>"`. See Field groups. |
 | `upsert` | Boolean. When `true`, `data_update()` (and therefore `PUT /api/v1/{resource}/{uuid}`) creates a missing record instead of failing. Use only for key-value-style resources where "record may not exist yet" is the normal, expected state (e.g. core's `.config`, used for per-page settings) — not for regular content resources, where updating a non-existent record should stay an error. |
 | `self_edit` | `users` only. Comma-separated fields a user may save on their own record through `PUT /api/v1/users/{uuid}`. Default: `name`. Anyone who may edit users (`edit-users`, `manage-users`, admin) saves every field. |
 | `hidden` | Comma-separated fields the API never returns: not in a list, a single record, the answer to a create or update, or an export. They are still stored and saved as usual; read them in PHP with `data_read()`. Fields named in `encrypt` are always hidden. For `users`, `password`, `salt`, `api`, `password_reset_token` and `change_email_token` are hidden by core, whatever the `.meta` says. |
@@ -1551,6 +1551,17 @@ A long record reads better in sections. A field joins a section with `"group": "
 ```
 
 The admin record view and the add and edit forms (`build_form()`, so also `[#build-form resource=...#]`) show each group as a section that opens and closes. A group sits where its first field is and gathers all its fields there; fields without a group keep their place. Without a `groups` entry the section is named from its key and starts open. A collapsed section still starts open in a form when one of its fields is `required`. Grouping changes only the layout: the fields stay ordinary fields for validation, the API, history and the overview table, and everyone who may edit the record can edit them. The layout comes from `field_groups_layout()` in `core/lib/field-groups.php`.
+
+A section title also says what is inside, so a closed section rarely needs opening. When none of its fields is filled it reads "Contact · Empty" (a switch that is off counts as empty). With `"summary": ["<field>", ...]` on the group, the title shows the first of those fields that is filled, as "Field name: value"; a switch that is on shows its name only. List the fields in order of importance:
+
+```json
+"groups": {
+  "deceased": {"name": "Deceased", "collapsed": true, "summary": ["deceased_on", "deceased"]},
+  "reminders": {"name": "Membership reminders", "collapsed": true, "summary": ["reminder_expired_sent", "reminder_7d_sent", "reminder_30d_sent"]}
+}
+```
+
+gives "Deceased · Deceased on: 2024-03-11" or "Membership reminders · Expired notice sent: 2026-05-12". In the edit form the title shows the record as it was loaded. The Record section shows the date of the last change. See `field_groups_summary()`.
 
 Use it for fields people rarely need, such as flags a job sets or data kept from an old system: they stay editable, so a mistake can be corrected, and history shows who changed what.
 
