@@ -270,6 +270,7 @@ function job_run_queued_locked($limit = 1)
     }
 
     $now = time();
+    $jobs = job_fail_orphans($jobs);
     $processed = 0;
     $done = 0;
     $failed = 0;
@@ -307,6 +308,29 @@ function job_run_queued_locked($limit = 1)
     }
 
     return ['processed' => $processed, 'done' => $done, 'failed' => $failed];
+}
+
+/**
+ * A job this host took before it last booted lost its process: it is marked
+ * failed and never run again, since part of its work may already be done.
+ */
+function job_fail_orphans(array $jobs): array
+{
+    $stat = @file_get_contents('/proc/stat');
+    $booted_at = $stat !== false && preg_match('/^btime (\d+)$/m', $stat, $m) ? (int)$m[1] : 0;
+    $host = gethostname() ?: 'cli';
+    foreach ($jobs as $uuid => $job) {
+        if ($booted_at === 0 || ($job['status'] ?? '') !== 'running' || ($job['locked_by'] ?? '') !== $host
+            || (int)($job['locked_at'] ?? 0) >= $booted_at) {
+            continue;
+        }
+        $jobs[$uuid] = data_update('.jobs', (string)$uuid, [
+            'status' => 'failed',
+            'available_at' => 0,
+            'last_error' => 'Ended by a server restart',
+        ]) ?: $job;
+    }
+    return $jobs;
 }
 
 /**
