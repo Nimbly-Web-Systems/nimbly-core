@@ -84,7 +84,7 @@ function view_resource_record_list(string $rows): string
 
 function view_resource_record_section(string $name, string $rows, bool $open): string
 {
-    return '<details class="collapse collapse-arrow rounded-md border border-neutral-200 bg-white"' . ($open ? ' open' : '') . '>'
+    return '<details class="collapse collapse-arrow overflow-visible rounded-md border border-neutral-200 bg-white"' . ($open ? ' open' : '') . '>'
         . '<summary class="collapse-title text-sm font-semibold text-neutral-700">' . view_resource_record_text($name) . '</summary>'
         . '<div class="collapse-content">' . view_resource_record_list($rows) . '</div>'
         . '</details>';
