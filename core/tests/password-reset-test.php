@@ -30,6 +30,8 @@ function find_user_by_email($email): array
     return [];
 }
 
+function data_as($username, callable $write) { return $write(); }
+
 function data_update($resource, $uuid, $updates)
 {
     global $test_users, $test_update_fails;

@@ -58,9 +58,10 @@ function api_token_post() {
      $_SESSION['token_expires'] = $expires;  
      $_SESSION['username'] = $user_data['email'];
      $_SESSION['user_uuid'] = $user_data['uuid'];
-     data_update('users', $user_data['uuid'], ['api' => 
+     // A token is a sign-in, not a change to the account
+     data_without_history(fn() => data_update('users', $user_data['uuid'], ['api' =>
         ['access' => true, 'token' => $token, 'created' => $created, 'expires' => $expires]
-    ]);   
+    ]));
      return json_result([
          'token' => $token,  
          'token_created' => $created,  
@@ -112,7 +113,7 @@ function api_token_get() {
  
     $api_data = $user['api'];
     $api_data['expires'] = time() + 600; // renew for 10 mins
-    data_update('users', $user['uuid'], ['api' => $api_data]);
+    data_without_history(fn() => data_update('users', $user['uuid'], ['api' => $api_data]));
           
      return json_result([
          'token' => $token,  

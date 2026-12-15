@@ -183,7 +183,8 @@ function user_password_check($user_data, $password) {
     }
     user_login_failures_clear($user_data['uuid']);
     if (password_is_outdated($stored)) {
-        data_update('users', $user_data['uuid'], ['password' => encrypt($password, $user_data['salt'])]);
+        // The same password in a stronger hash: no change to the account
+        data_without_history(fn() => data_update('users', $user_data['uuid'], ['password' => encrypt($password, $user_data['salt'])]));
     }
     return true;
 }

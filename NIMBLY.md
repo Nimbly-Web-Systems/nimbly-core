@@ -1452,7 +1452,7 @@ the resource retains simple scalar coordinates:
 | `hidden` | Comma-separated fields the API never returns: not in a list, a single record, the answer to a create or update, or an export. They are still stored and saved as usual; read them in PHP with `data_read()`. Fields named in `encrypt` are always hidden. For `users`, `password`, `salt`, `api`, `password_reset_token` and `change_email_token` are hidden by core, whatever the `.meta` says. |
 | `owner_field` | Field name, for personal records: `"owner_field": "user_id"`. The API stores the requesting user's uuid in that field on every create and update, lists only that user's records, answers 404 for anyone else's, and refuses bulk update, bulk delete, import, export and field options. This holds for everyone, admins included, and whatever the role allows. `unique` then means unique per owner, `private_files` are served to the owner only, and the site's agents leave the resource alone. Code that uses `data_read()` sees every record: filter it yourself. |
 | `keep_shortcodes` | Boolean. By default a shortcode tag in a value that is written to a record is stored as text (`[#` and `#]` become HTML entities), whoever writes it: the API, an import, an agent, a form handler or `data_create()` / `data_update()` in a library. It then displays as typed and is never run when the value is printed inside another shortcode. Values a record already holds and the `.meta` itself are not touched. Set `true` only for a resource that no template prints and that must hold its text exactly as written; core does so for the job queue and the agent's own records. |
-| `history` | Boolean. Whether changes to the resource's records are kept, see Record history below. Default: on for regular resources, off for `users` and for hidden resources other than `.content`, `.config` and `.navigation`. |
+| `history` | Boolean. Whether changes to the resource's records are kept, see Record history below. Default: on for regular resources and `users`, off for hidden resources other than `.content`, `.config` and `.navigation`. |
 | `sitemap` | Lazy sitemap declaration. `url` is a string or language-keyed URL template; optional `published` names a publication field and optional `each` names one array field to expand. Rendering exposes `record`, `language`, and `sitemap_item`. |
 
 ### Resource lifecycle events
@@ -1631,12 +1631,12 @@ as a legacy alias, but new documentation and scripts should use
 
 ### Record history
 
-Every create, update and delete of a record by a logged-in user, an API user or the chat agent is kept: the record as it was before the change, who made the change, when, which fields changed, and for the chat agent the id of its run. A save that changes nothing is not kept, and neither is what the site writes by itself (scheduled tasks, webhooks, forms posted by visitors). Emptying or removing a resource keeps every record it held.
+Every create, update and delete of a record by a logged-in user, an API user or the chat agent is kept: the record as it was before the change, who made the change, when, which fields changed, and for the chat agent the id of its run. A save that changes nothing is not kept, and neither is what the site writes by itself (scheduled tasks, webhooks, forms posted by visitors), except on `users`: every change to an account is kept, whoever makes it, so a helpdesk can tell a member when their password or email changed and how. A password reset or email confirmation through its link names the user; a reset request names nobody. Emptying or removing a resource keeps every record it held.
 
 In the admin:
 
 - The action panel beside a record shows its latest changes; a record without changes says so. The block appears wherever a screen renders `[#resource-record-actions#]`. A resource adds its own entries to the panel: see Record actions.
-- `/nb-admin/<resource>/<uuid>/history` lists every change of one record with the fields it touched. **Restore** puts the record back as it was before that change: the whole record is replaced, and the restore is itself a change in the list. **Clear history** removes the earlier versions of the record for good.
+- `/nb-admin/<resource>/<uuid>/history` lists every change of one record with the fields it touched. **Restore** puts the record back as it was before that change: the whole record is replaced, except the fields `.meta` lists under `encrypt` and their `salt`, which stay as they are now so an earlier password never works again. The restore is itself a change in the list. **Clear history** removes the earlier versions of the record for good.
 - `/nb-admin/<resource>/history`, linked from the resource overview, lists the latest 500 changes of the whole resource, with search and a filter for deleted records. A deleted record can be restored there, or removed for good with **Delete permanently**; **Empty** does that for all deleted records of the resource.
 
 The dashboard's data panel has a **History** link per resource, and under it the history of what has no resource screen: page text edited on the page (`.content`), page settings (`.config`) and menus (`.navigation`).
@@ -1645,13 +1645,15 @@ The pages need `edit-<resource>`; removing for good needs `delete-<resource>`. T
 
 History is stored under `ext/data/.state/.history/<resource>/<uuid>/`, outside Git, so it is not part of a deploy or of `ext:sync`. Changes older than 90 days are removed by the mandatory `history-prune` task. A deleted record therefore stays on disk for up to 90 days unless someone deletes it permanently; set `"history": false` in the `.meta` of a resource whose deleted records must always be gone at once.
 
-`history` in `.meta` turns it on or off for one resource. Without it, regular resources keep history; `users` (password hashes and tokens) and hidden resources do not, except `.content`, `.config` and `.navigation`.
+`history` in `.meta` turns it on or off for one resource. Without it, regular resources and `users` keep history; hidden resources do not, except `.content`, `.config` and `.navigation`.
+
+Writes that are upkeep rather than a change go through `data_without_history(fn() => ...)`: core uses it for an API token and for a password re-hashed at login. A write that a link proves to be the user's own goes through `data_as($email, fn() => ...)`, so the history names that user.
 
 In PHP (`load_library('history')`): `history_list($resource, $uuid)`, `history_resource_list($resource)`, `history_deleted($resource)`, `history_restore($resource, $uuid, $id)`, `history_forget($resource, $uuid)`.
 
 ### Record actions (the action panel)
 
-The admin record screens (add, edit and view) have a panel beside the form, rendered by `[#resource-record-actions#]`. Core puts the record's history there, and for users the API access switch. A resource adds its own entries with `record_actions` in its `.meta`:
+The admin record screens (add, edit and view) have a panel beside the form, rendered by `[#resource-record-actions#]`. Core puts the record's history there, and for users the API access switch (admins, or a role with the `grant-api-access` feature). A resource adds its own entries with `record_actions` in its `.meta`:
 
 ```json
 "record_actions": [
@@ -3802,7 +3804,7 @@ Any client that sends the session cookie (`credentials: 'same-origin'`) works th
 
 > **Use this for all external API access.** Any site, script or service that reads or writes through the API signs in as a Nimbly user with API access and gets a token here. Don't invent shared secrets, per-record keys or other parallel auth. Give the calling party its own user, with a role holding only the feature it needs. In a custom endpoint, check that feature with `api_access('<feature>')` (core/modules/api/lib/api.php), then scope the data to the signed-in user (`$_SESSION['username']`).
 
-The user needs API access: the **API access** switch in the user's action panel at `/nb-admin/users/<uuid>` (for roles with `edit-users`) sets `api.access` on the user record; off, the token endpoint and existing tokens are refused.
+The user needs API access: the **API access** switch in the user's action panel at `/nb-admin/users/<uuid>` (admins, or a role with the `grant-api-access` feature) sets `api.access` on the user record; off, the token endpoint and existing tokens are refused. Through the users API only that role may send `api`, and only `{"access": true|false}`; the token itself comes from the token endpoint alone.
 
 Obtain a Bearer token by posting credentials:
 

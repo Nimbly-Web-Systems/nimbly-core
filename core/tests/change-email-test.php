@@ -15,6 +15,8 @@ function generate_uuid(): string { global $test_uuid; return 'token-' . ++$test_
 function url_absolute($path): string { return 'https://example.com/' . ltrim($path, '/'); }
 function data_exists($resource, $uuid): bool { global $test_users; return isset($test_users[$uuid]); }
 function data_read($resource, $uuid) { global $test_users; return $test_users[$uuid] ?? null; }
+function data_as($username, callable $write) { return $write(); }
+
 function data_update($resource, $uuid, $updates)
 {
     global $test_users;

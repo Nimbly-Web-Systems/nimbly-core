@@ -55,11 +55,29 @@ data_create('articles', '.meta', ['fields' => ['title' => [], 'tag' => []], 'ind
 data_create('.jobs', '.meta', ['fields' => []]);
 data_create('quiet', '.meta', ['history' => false]);
 data_create('.loud', '.meta', ['history' => true]);
-data_create('users', '.meta', ['fields' => []]);
+data_create('users', '.meta', ['fields' => [], 'encrypt' => 'password']);
 
 // Which resources keep history
 history_test_assert(history_enabled('articles') && history_enabled('.navigation') && history_enabled('.loud'), 'content resources keep history');
-history_test_assert(!history_enabled('.jobs') && !history_enabled('quiet') && !history_enabled('users'), 'machine state, opted-out resources and users keep none');
+history_test_assert(!history_enabled('.jobs') && !history_enabled('quiet'), 'machine state and opted-out resources keep none');
+
+// Users keep history too: every change, whoever makes it
+history_test_assert(history_enabled('users'), 'users keep history');
+$GLOBALS['history_test_user'] = 'anonymous';
+data_create('users', 'u1', ['email' => 'ann@example.com', 'name' => 'Ann', 'password' => 'hash-1', 'salt' => 'salt-1', 'api' => ['access' => true, 'token' => 'token-1']]);
+data_update('users', 'u1', ['password' => 'hash-2', 'salt' => 'salt-2']);
+$changes = history_list('users', 'u1');
+history_test_assert(count($changes) === 2, 'what the site does to an account without a login is kept');
+history_test_assert($changes[0]['changed'] === ['password'], 'a new password is named, its salt is not');
+data_without_history(fn() => data_update('users', 'u1', ['api' => ['access' => true, 'token' => 'token-2']]));
+history_test_assert(count(history_list('users', 'u1')) === 2, 'upkeep is not kept');
+data_as('ann@example.com', fn() => data_update('users', 'u1', ['name' => 'Anne']));
+$changes = history_list('users', 'u1');
+history_test_assert($changes[0]['by'] === 'ann@example.com', 'a change on behalf of a user names that user');
+history_restore('users', 'u1', $changes[0]['id']);
+$user = data_read('users', 'u1');
+history_test_assert($user['name'] === 'Ann' && $user['password'] === 'hash-2' && $user['api']['token'] === 'token-2', 'a restore keeps the current password and leaves other values alone');
+unset($GLOBALS['history_test_user']);
 
 // Create, update, delete
 data_create('articles', 'a1', ['title' => 'One', 'tag' => 'red']);

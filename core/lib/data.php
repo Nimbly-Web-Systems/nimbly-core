@@ -773,6 +773,36 @@ function _data_lifecycle($action, $resource, $uuid, $data)
     event_resource_lifecycle($action, $resource, $uuid, $data);
 }
 
+/**
+ * Runs $write on behalf of $username: the record history names that user,
+ * for example after a reset link has proved who it is.
+ */
+function data_as($username, callable $write)
+{
+    $before = $GLOBALS['SYSTEM']['data_actor'] ?? null;
+    $GLOBALS['SYSTEM']['data_actor'] = ['username' => (string)$username];
+    try {
+        return $write();
+    } finally {
+        $GLOBALS['SYSTEM']['data_actor'] = $before;
+        if ($before === null) {
+            unset($GLOBALS['SYSTEM']['data_actor']);
+        }
+    }
+}
+
+/** Runs $write without keeping its changes in the record history: upkeep, not an edit. */
+function data_without_history(callable $write)
+{
+    $before = $GLOBALS['SYSTEM']['data_history_off'] ?? false;
+    $GLOBALS['SYSTEM']['data_history_off'] = true;
+    try {
+        return $write();
+    } finally {
+        $GLOBALS['SYSTEM']['data_history_off'] = $before;
+    }
+}
+
 /** Who is writing: the user an agent works for, or the logged-in user. */
 function _data_actor()
 {
@@ -1005,14 +1035,18 @@ function _data_delete_stale_indexes($resource, $uuid, $old_ls, $new_ls)
 /**
  * Keeps the change that is about to happen in the record history, when the
  * resource has one and a person or an agent makes the change. What the site
- * writes by itself (scheduled tasks, webhooks, visitors' forms) is not kept.
+ * writes by itself (scheduled tasks, webhooks, visitors' forms) is not kept,
+ * except on users: every change to an account is kept, whoever makes it.
  * Called inside the write lock, before the file changes.
  *
  * @param array|null $new_ls The record about to be written; null for a delete.
  */
 function _data_history($action, $resource, $uuid, $meta, $new_ls = null)
 {
-    if ($uuid === '.meta' || _data_actor() === 'anonymous') {
+    if ($uuid === '.meta' || !empty($GLOBALS['SYSTEM']['data_history_off'])) {
+        return;
+    }
+    if ($resource !== 'users' && _data_actor() === 'anonymous') {
         return;
     }
     require_once __DIR__ . '/history.php';
@@ -1023,7 +1057,11 @@ function _data_history($action, $resource, $uuid, $meta, $new_ls = null)
     if ($action === 'update' && history_same_record($old_ls, $new_ls)) {
         return;
     }
-    history_capture($action, $resource, $uuid, $old_ls, $action === 'update' ? history_changed_fields($old_ls, $new_ls) : []);
+    $changed = $action === 'update' ? history_changed_fields($old_ls, $new_ls) : [];
+    if (history_encrypted_fields($meta) !== []) {
+        $changed = array_values(array_diff($changed, ['salt'])); // written with every encrypted value
+    }
+    history_capture($action, $resource, $uuid, $old_ls, $changed);
 }
 
 /** Keeps every record of a resource that is about to be emptied or removed. */

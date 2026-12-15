@@ -8,6 +8,8 @@
 $test_updates = [];
 
 function load_library($library): void {}
+function data_without_history(callable $write) { return $write(); }
+
 function data_update($resource, $uuid, $data) {
     global $test_updates;
     $test_updates[] = [$resource, $uuid, $data];

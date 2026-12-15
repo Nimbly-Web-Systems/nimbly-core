@@ -11,8 +11,7 @@ const HISTORY_HIDDEN_RESOURCES = ['.content', '.config', '.navigation'];
 
 /**
  * Whether changes to a resource are recorded. `history` in `.meta` decides;
- * without it every visible resource is recorded except `users`, whose records
- * hold password hashes and tokens.
+ * without it every visible resource is recorded.
  */
 function history_enabled($resource, $meta = null)
 {
@@ -21,7 +20,7 @@ function history_enabled($resource, $meta = null)
     if (is_array($meta) && isset($meta['history'])) {
         return !empty($meta['history']);
     }
-    if ($resource === '' || $resource === 'users') {
+    if ($resource === '') {
         return false;
     }
     return $resource[0] !== '.' || in_array($resource, HISTORY_HIDDEN_RESOURCES, true);
@@ -90,6 +89,12 @@ function history_changed_fields($before, $after)
         }
     }
     return $changed;
+}
+
+/** The fields `.meta` stores one-way encrypted, such as a password. */
+function history_encrypted_fields($meta)
+{
+    return array_values(array_filter(array_map('trim', explode(',', (string)($meta['encrypt'] ?? ''))), 'strlen'));
 }
 
 /**
@@ -199,7 +204,10 @@ function history_restore($resource, $uuid, $id)
     _data_lock($resource);
     try {
         $current = data_exists($resource, $uuid) ? data_read($resource, $uuid) : null;
-        $record = $entry['record'];
+        // An earlier password must not work again: encrypted fields and their salt stay as they are now
+        $keep = history_encrypted_fields(data_meta($resource));
+        $keep = $keep === [] ? [] : array_flip(array_merge($keep, ['salt']));
+        $record = array_diff_key($entry['record'], $keep) + array_intersect_key(is_array($current) ? $current : [], $keep);
         load_library('util');
         $record['_modified_by'] = md5_uuid(_data_actor());
         $record['_modified'] = time();

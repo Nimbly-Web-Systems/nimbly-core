@@ -199,9 +199,33 @@ function api_password_too_short($value) {
  * Creates data array from json input
  * + Encrypts fields
  */
+/**
+ * A user's `api` as a client may send it: whether access is on, from admins
+ * and roles with `grant-api-access`. The token comes from the token endpoint
+ * only, and a bulk update never carries `api`.
+ */
+function api_users_api_input(array $data) {
+    foreach ($data as $key => $value) {
+        if (is_array($value) && $key !== 'api') {
+            unset($data[$key]['api']);
+        }
+    }
+    if (isset($data['api'])) {
+        if (api_user_access('grant-api-access', 'users') || api_token_access('grant-api-access', 'users')) {
+            $data['api'] = ['access' => is_array($data['api']) && !empty($data['api']['access'])];
+        } else {
+            unset($data['api']);
+        }
+    }
+    return $data;
+}
+
 function api_json_input($resource) {
     $meta = data_meta($resource);
     $data = api_escape_shortcodes($meta, json_input());
+    if ($resource === 'users' && is_array($data)) {
+        $data = api_users_api_input($data);
+    }
     if (!empty($meta['owner_field'])) {
         $data[$meta['owner_field']] = api_owner_uuid();
     }

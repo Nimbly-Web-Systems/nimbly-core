@@ -189,7 +189,15 @@ foreach ([['(all)' => true], ['view-users' => true, 'edit-users' => true, 'creat
         'bulk user update answer returned a hidden field'
     );
 
-    $new = ['uuid' => 'u3', 'email' => 'n@example.com', 'name' => 'N', 'roles' => 'editor', 'salt' => 's', 'api' => ['token' => 'x']];
+    // Only who may grant API access sets it, and only on or off
+    api_hidden_fields_request('PUT', 'users', 'u1', ['api' => ['access' => true, 'token' => 'chosen', 'expires' => 9999999999]], $features);
+    $granted = !empty($features['(all)']);
+    api_hidden_fields_assert(
+        $granted ? $GLOBALS['written']['api'] === ['access' => true] : !array_key_exists('api', $GLOBALS['written']),
+        'a client set a token or API access without the right'
+    );
+
+$new = ['uuid' => 'u3', 'email' => 'n@example.com', 'name' => 'N', 'roles' => 'editor', 'salt' => 's', 'api' => ['token' => 'x']];
     api_hidden_fields_assert(
         api_hidden_fields_names(api_hidden_fields_request('POST', 'users', null, $new, $features)['u3']) === $visible_user,
         'user create answer returned a hidden field'

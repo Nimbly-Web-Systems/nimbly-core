@@ -95,7 +95,6 @@ $body = [
     'password' => 'secret',
     'roles' => 'admin',
     'features' => 'manage-users',
-    'api' => ['token' => 't', 'access' => true, 'expires' => 9999999999],
     'membership_expires' => '2099-01-01',
 ];
 $all = array_keys($body);

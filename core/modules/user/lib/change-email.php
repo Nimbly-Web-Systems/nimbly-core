@@ -92,12 +92,13 @@ function change_email_confirm($uuid, $email_hash, $token)
         return false;
     }
 
-    $stored = data_update('users', $uuid, [
+    // The link proves who this is, so the history names the user
+    $stored = data_as($user['email'], fn() => data_update('users', $uuid, [
         'old_email' => $user['email'],
         'email' => $user['new_email'],
         'new_email' => '',
         'change_email_token' => '',
-    ]);
+    ]));
     if (!is_array($stored) || ($stored['email'] ?? '') !== $user['new_email']) {
         return false;
     }

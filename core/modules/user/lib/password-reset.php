@@ -110,12 +110,13 @@ function password_reset_complete($user_uuid, $reset_token, $password)
 
 	$salt = generate_salt();
 	$rotated_token = generate_uuid();
-	$stored_user = data_update('users', $user_uuid, [
+	// The link proves who this is, so the history names the user
+	$stored_user = data_as($user['email'] ?? '', fn() => data_update('users', $user_uuid, [
 		'salt' => $salt,
 		'password' => encrypt($password, $salt),
 		'password_reset_token' => $rotated_token,
 		'password_reset_token_at' => time(),
-	]);
+	]));
 	if (!is_array($stored_user)
 		|| ($stored_user['salt'] ?? '') !== $salt
 		|| !hash_equals((string)($stored_user['password_reset_token'] ?? ''), $rotated_token)
