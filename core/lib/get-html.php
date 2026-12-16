@@ -3,6 +3,7 @@
 load_library('data');
 load_library('util');
 load_library('base-url');
+load_library('html-sanitize');
 
 function get_html_sc($params)
 {
@@ -57,6 +58,8 @@ function get_html_sc($params)
         }
 
         $html = data_lookup($resource, $uuid, $field, get_param_value($params, 'default', ''));
+        $definition = data_meta($resource)['fields'][$field] ?? [];
+        $field_tags = ($definition['type'] ?? '') === 'html' ? (string)($definition['allow_tags'] ?? '') : '';
     }
 
     /**
@@ -92,7 +95,8 @@ function get_html_sc($params)
     if (get_single_param_value($params, 'plain', true) === true) {
         $result = strip_tags($html);
     } else {
-        $result = strip_tags($html, "<h1><h2><h3><h4><h5><h6><b><strong><a><i><p><blockquote><ol><ul><li><br><img><iframe><figure><figcaption><video><source>");
+        // A field's allow_tags in .meta, or allow_tags="article,span" for a variable, adds tags.
+        $result = strip_tags($html, html_allowed_tags(trim(($field_tags ?? '') . ',' . get_param_value($params, 'allow_tags', ''), ',')));
     }
     if (get_single_param_value($params, 'plain', true) !== true) {
         require_once __DIR__ . '/embed.php';

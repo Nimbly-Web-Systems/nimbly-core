@@ -14,6 +14,7 @@ function get_param_value($params, $key, $default = '') { return $params[$key] ??
 function get_single_param_value($params, $key, $default = false) { return $params[$key] ?? $default; }
 
 require_once __DIR__ . '/../lib/base-url.php';
+require_once __DIR__ . '/../lib/html-sanitize.php';
 require_once __DIR__ . '/../lib/get-html.php';
 
 function render_get_html(array $params): string

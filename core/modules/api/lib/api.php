@@ -220,9 +220,23 @@ function api_users_api_input(array $data) {
     return $data;
 }
 
+/**
+ * The extra tags each html field of a resource allows: "allow_tags" in its .meta.
+ */
+function api_field_tags($meta): array
+{
+    $tags = [];
+    foreach (is_array($meta['fields'] ?? null) ? $meta['fields'] : [] as $field => $definition) {
+        if (($definition['type'] ?? '') === 'html' && !empty($definition['allow_tags'])) {
+            $tags[$field] = (string)$definition['allow_tags'];
+        }
+    }
+    return $tags;
+}
+
 function api_json_input($resource) {
     $meta = data_meta($resource);
-    $data = api_escape_shortcodes($meta, json_input());
+    $data = api_escape_shortcodes($meta, json_input(true, api_field_tags($meta)));
     if ($resource === 'users' && is_array($data)) {
         $data = api_users_api_input($data);
     }

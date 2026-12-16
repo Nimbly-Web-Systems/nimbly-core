@@ -1,6 +1,7 @@
 <?php
 
 load_library('http-header');
+load_library('html-sanitize');
 
 function json_sc($params) {
     $code = get_param_value($params, 'code', current($params));
@@ -30,13 +31,39 @@ function json_result($result, $code = 200, $modified = 0) {
     exit(json_encode($result, JSON_UNESCAPED_UNICODE));
 }
 
-function json_input($create_uuid = true) {
-    $data = file_get_contents("php://input");
-    $clean_data = strip_tags($data, "<h1><h2><h3><h4><h5><h6><b><strong><a><i><p><blockquote><ol><ul><li><br><img><figure><figcaption><video><source><iframe>");
-    $result = json_decode($clean_data, true);
+/**
+ * The request body as an array, every text value stripped to the rich-text tags.
+ * A field named in $field_tags keeps its extra tags as well (an html field's
+ * allow_tags in .meta, see api_field_tags()).
+ */
+function json_input($create_uuid = true, array $field_tags = []) {
+    $result = json_decode((string)file_get_contents("php://input"), true);
+    if (is_array($result)) {
+        foreach ($result as $key => $value) {
+            $result[$key] = json_strip_tags($value, $field_tags[$key] ?? '');
+        }
+    } elseif (is_string($result)) {
+        $result = json_strip_tags($result);
+    }
     if ($create_uuid && empty($result['uuid'])) {
         load_library('util');
         $result['uuid'] = generate_uuid();
     }
     return $result;
-}   
+}
+
+/**
+ * Strips tags from every text in a value, at any depth (translations, groups).
+ */
+function json_strip_tags($value, string $extra = '')
+{
+    if (is_string($value)) {
+        return strip_tags($value, html_allowed_tags($extra));
+    }
+    if (is_array($value)) {
+        foreach ($value as $key => $item) {
+            $value[$key] = json_strip_tags($item, $extra);
+        }
+    }
+    return $value;
+}

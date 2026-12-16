@@ -3647,6 +3647,7 @@ This section shows the full flow for an editable HTML field: resource definition
 
 - `buttons` is mandatory — always specify the exact toolbar buttons needed
 - `media: true` enables the media browser; requires `media_sizes`
+- `allow_tags` keeps extra tags in this field, for markup editors keep but the toolbar does not make, such as cards and tables: `"allow_tags": "article,span,table,thead,tbody,tr,th,td"`. Saving through the API keeps them, and `[#get-html resource.uuid.field#]` prints them. When the value reaches the template through a variable, name the same tags on output: `[#get-html story_html allow_tags="article,span,table,thead,tbody,tr,th,td"#]`. Without it, rich text keeps only headings, paragraphs, bold, italic, links, lists, quotes, line breaks and media. `script`, `style`, `object`, `embed` and `template` are never allowed, and event attributes and unsafe links are removed as in every html field.
 - `admin_col: false` is mandatory for html fields (too large for table view)
 - Add `i18n: true` if the site is multi-language
 

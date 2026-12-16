@@ -1,6 +1,22 @@
 <?php
 
 /**
+ * The tags rich text may hold, plus extra tags such as "article,span,table".
+ * Tags that run script or embed objects are never added.
+ */
+function html_allowed_tags(string $extra = ''): string
+{
+    $tags = '<h1><h2><h3><h4><h5><h6><b><strong><a><i><p><blockquote><ol><ul><li><br><img><figure><figcaption><video><source><iframe>';
+    foreach (preg_split('/[\s,]+/', $extra, -1, PREG_SPLIT_NO_EMPTY) as $tag) {
+        $tag = strtolower($tag);
+        if (preg_match('/^[a-z][a-z0-9]*$/', $tag) && !in_array($tag, ['script', 'style', 'object', 'embed', 'template'], true)) {
+            $tags .= '<' . $tag . '>';
+        }
+    }
+    return $tags;
+}
+
+/**
  * Strips event-handler attributes and unsafe URL schemes from html-type
  * field values before they are written to storage. Tag-level filtering
  * already happens elsewhere (strip_tags() in json_input()/get_html_sc()) —
