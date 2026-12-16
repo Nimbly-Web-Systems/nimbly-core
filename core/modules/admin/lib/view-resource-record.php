@@ -181,6 +181,32 @@ function view_resource_record_localized_value(string $type, $value, array $langu
     return $html;
 }
 
+/**
+ * A select that points at another resource: each chosen record by its label, linked to
+ * its own view page for users who may view that resource. Empty when there is nothing to link.
+ */
+function view_resource_record_select_links($value, array $field): string
+{
+    $resource = (string)$field['resource'];
+    $uuids = array_values(array_filter(is_array($value) ? $value : [$value], fn($uuid) => is_string($uuid) && $uuid !== '' && $uuid !== '(empty)'));
+    if ($uuids === [] || !preg_match('/^[a-z0-9_-]+$/', $resource)) {
+        return '';
+    }
+    load_libraries(['access', 'base-url', 'get-resource-records']);
+    if (!access_by_feature('view-' . $resource)) {
+        return '';
+    }
+    $labels = _build_resource_maps([$field])[$resource] ?? [];
+    $links = [];
+    foreach ($uuids as $uuid) {
+        $label = htmlspecialchars((string)($labels[$uuid] ?? $uuid), ENT_QUOTES, 'UTF-8');
+        $links[] = isset($labels[$uuid])
+            ? '<a class="text-cnormal underline-offset-2 hover:underline" href="' . base_url_sc() . '/nb-admin/' . $resource . '/' . rawurlencode($uuid) . '?view=1">' . $label . '</a>'
+            : $label;
+    }
+    return implode(', ', $links);
+}
+
 function view_resource_record_value(string $type, $value, array $field = []): string
 {
     if (view_resource_record_empty($value)) {
@@ -189,6 +215,13 @@ function view_resource_record_value(string $type, $value, array $field = []): st
 
     if (!empty($field['encrypted'])) {
         return '<span class="text-neutral-400 tracking-widest" aria-label="' . view_resource_record_text('Encrypted') . '">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span>';
+    }
+
+    if ($type === 'select' && !empty($field['resource']) && empty($field['i18n'])) {
+        $linked = view_resource_record_select_links($value, $field);
+        if ($linked !== '') {
+            return $linked;
+        }
     }
 
     if ($type === 'select') {

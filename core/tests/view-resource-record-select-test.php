@@ -1,5 +1,8 @@
 <?php
 function load_library($_name) {}
+function load_libraries($_names) {}
+function access_by_feature($feature) { return $GLOBALS['can_view'] ?? false; }
+function base_url_sc() { return ''; }
 function get_param_value($params, $key, $default = null) { return $params[$key] ?? $default; }
 function detect_language_sc() { return 'nl'; }
 function resolve_i18n($value, $lang) { return is_array($value) ? ($value[$lang] ?? '') : $value; }
@@ -17,4 +20,6 @@ select_view_assert('Kort, Andere', view_resource_record_value('select', ['first'
 select_view_assert('Kort', view_resource_record_value('select', 'first', $field));
 select_view_assert('missing', view_resource_record_value('select', 'missing', $field));
 select_view_assert('Redactie', view_resource_record_value('select', ['editor'], ['type' => 'select', 'options' => ['editor' => 'Redactie']]));
-echo "Record view select labels, configured display field and escaping passed.\n";
+$GLOBALS['can_view'] = true;
+select_view_assert('<a class="text-cnormal underline-offset-2 hover:underline" href="/nb-admin/categories/first?view=1">Kort</a>, missing', view_resource_record_value('select', ['first', 'missing'], $field));
+echo "Record view select labels, configured display field, escaping and record links passed.\n";

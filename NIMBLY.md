@@ -1402,6 +1402,8 @@ Options from another resource:
 "resource": "categories"
 ```
 
+In the admin, a chosen record is one click away for users with the `view-<resource>` feature: the view page shows its label as a link to that record's view page, and the edit form puts a small open button beside the select once a record is chosen (single selects).
+
 Admin overview filters are opt-in for `select` and `boolean` fields:
 
 ```json
