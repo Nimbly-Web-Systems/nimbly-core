@@ -6,5 +6,5 @@
         .pdf-page-break { page-break-before: always; }
     </style>
 </head>
-<body>[#pdf.body#]</body>
+<body>[#pdf.repeat#][#pdf.body#]</body>
 </html>

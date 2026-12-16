@@ -119,6 +119,10 @@ function pdf_renderer_fingerprint(): array
     );
 }
 
+/**
+ * repeat_html is printed on every page, such as a footer with position: fixed:
+ * dompdf repeats only fixed elements placed directly in the body.
+ */
 function pdf_build_document_html(array $config): string
 {
     $margins = $config['margins'] ?? [];
@@ -138,6 +142,7 @@ function pdf_build_document_html(array $config): string
 
     return strtr(pdf_read_template('document.tpl'), [
         '[#pdf.margins#]' => $top . 'mm ' . $right . 'mm ' . $bottom . 'mm ' . $left . 'mm',
+        '[#pdf.repeat#]' => (string)($config['repeat_html'] ?? ''),
         '[#pdf.body#]' => $body,
     ]);
 }

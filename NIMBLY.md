@@ -942,6 +942,25 @@ renderer code invalidates automatically. Do not build resource timestamps or
 template dependency lists in individual routes. `pdf_send_download()` sanitizes
 the filename and sends private, non-browser-cacheable PDF download headers.
 
+A footer or header on every page goes in `repeat_html`, with `position: fixed`
+in its style. dompdf repeats only fixed elements placed directly in the body, so
+a fixed element inside a page's HTML appears once. Repeated elements also land on
+a cover page: give them `z-index: -1` and the cover's background paints over them.
+Lay a footer out with a table rather than floats: a float there narrows lines
+elsewhere on the page.
+
+```php
+$pdf_bytes = pdf_render_cached_document([
+    'paper_size' => 'letter',
+    'pages' => [$document_html],
+    'repeat_html' => '<div class="footer"><table><tr><td>Proposal · Client</td>'
+        . '<td style="text-align: right">Page <span class="pn"></span></td></tr></table></div>',
+]);
+```
+
+with `.footer { position: fixed; bottom: -10mm; left: 0; right: 0; z-index: -1; }`
+and `.pn:after { content: counter(page); }` in the document's style.
+
 ---
 
 ### Utilities
