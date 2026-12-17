@@ -16,12 +16,26 @@ function log_system($str) {
 
 function log_system_event(string $event, array $context = []) {
     $safe_context = [];
-    foreach (['route_pattern', 'reason', 'stage', 'user_uuid', 'by_user_uuid', 'method'] as $key) {
+    foreach (['route_pattern', 'reason', 'stage', 'user_uuid', 'by_user_uuid', 'method', 'resource', 'record_uuid', 'format', 'count', 'from', 'to'] as $key) {
         if (isset($context[$key]) && is_scalar($context[$key])) {
             $safe_context[$key] = (string)$context[$key];
         }
     }
     log_system('event=' . $event . ' ' . json_encode($safe_context, JSON_UNESCAPED_SLASHES));
+}
+
+/**
+ * A security event: a sign-in, an export or import, a changed account. The
+ * encrypted request archive gets it with the address and browser; the system
+ * log, which admins read and can clear, gets the event without them.
+ */
+function security_log(string $event, array $context = []): void
+{
+    load_library('stats');
+    if (stats_enabled()) {
+        stats_auth_record($event, $context, $_SERVER);
+    }
+    log_system_event($event, $context);
 }
 
 const LOG_ROTATE_MAX_BYTES = 5000000;

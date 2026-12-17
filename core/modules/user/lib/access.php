@@ -195,11 +195,8 @@ function user_password_check($user_data, $password) {
  * and can clear, gets the event and account only.
  */
 function user_login_log($event, $context = []) {
-    load_libraries(['log', 'stats']);
-    if (stats_enabled()) {
-        stats_auth_record($event, $context, $_SERVER);
-    }
-    log_system_event($event, $context);
+    load_library('log');
+    security_log($event, $context);
 }
 
 function persist_login($email, $password) {

@@ -141,15 +141,16 @@ function stats_site_path(string $request_uri, string $uri_base): string
  * days are rolled up by the scheduler (stats:rollup), never in a web request.
  */
 /**
- * Sign-ins, failed sign-ins and sign-outs go to their own daily log, archived
- * and encrypted with the requests as raw/YYYY/YYYY-MM-DD.auth.log.gz.enc.
- * Nothing counts them; the archive is the record of who came in.
+ * Security events (sign-ins, failed sign-ins, sign-outs, exports, imports,
+ * account changes) go to their own daily log, archived and encrypted with the
+ * requests as raw/YYYY/YYYY-MM-DD.auth.log.gz.enc. Nothing counts them; the
+ * archive is the record of who came in and what they took or changed.
  */
 function stats_auth_record(string $event, array $context, array $server, ?string $dir = null, ?float $now = null): void
 {
     $dir ??= stats_tmp_dir();
     $entry = ['t' => gmdate('Y-m-d\\TH:i:s\\Z', (int)($now ?? time())), 'event' => $event];
-    foreach (['user_uuid', 'by_user_uuid', 'method', 'reason'] as $key) {
+    foreach (['user_uuid', 'by_user_uuid', 'method', 'reason', 'resource', 'record_uuid', 'format', 'count', 'from', 'to'] as $key) {
         if (isset($context[$key]) && is_scalar($context[$key]) && (string)$context[$key] !== '') {
             $entry[$key] = (string)$context[$key];
         }

@@ -181,8 +181,11 @@ function api_import_resource_stats()
     ];
 }
 
-function api_import_resource_result($import_results)
+function api_import_resource_result($import_results, $resource = '')
 {
+    load_library('log');
+    security_log('data.import', ['user_uuid' => (string)($_SESSION['user_uuid'] ?? ''), 'resource' => $resource,
+        'count' => (int)$import_results['imported']]);
     return json_result([
         'stats' => [
             'imported' => $import_results['imported'],
@@ -292,7 +295,7 @@ function api_import_resource_json($resource, $tmp_path)
     }
 
     _data_clear_cache('_data_read_all', $resource);
-    return api_import_resource_result($import_results);
+    return api_import_resource_result($import_results, $resource);
 }
 
 function api_import_resource_is_json($file, $tmp_path, $mime)
@@ -387,5 +390,5 @@ function api_import_resource($resource)
 
     _data_clear_cache('_data_read_all', $resource);
 
-    return api_import_resource_result($import_results);
+    return api_import_resource_result($import_results, $resource);
 }

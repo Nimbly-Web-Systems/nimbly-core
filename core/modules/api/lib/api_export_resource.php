@@ -97,6 +97,9 @@ function api_export_resource($resource, $format = null)
     }
 
     $records = api_hide_fields_all($resource, data_read($resource));
+    load_library('log');
+    security_log('data.export', ['user_uuid' => (string)($_SESSION['user_uuid'] ?? ''), 'resource' => $resource,
+        'format' => $format, 'count' => is_array($records) ? count($records) : 0]);
 
     if ($format === 'json') {
         return api_export_resource_json($resource, $records);

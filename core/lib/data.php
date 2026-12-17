@@ -1043,6 +1043,9 @@ function _data_delete_stale_indexes($resource, $uuid, $old_ls, $new_ls)
  */
 function _data_history($action, $resource, $uuid, $meta, $new_ls = null)
 {
+    if ($resource === 'users' && $uuid !== '.meta') {
+        _data_account_security_log($action, $uuid, $new_ls);
+    }
     if ($uuid === '.meta' || !empty($GLOBALS['SYSTEM']['data_history_off'])) {
         return;
     }
@@ -1062,6 +1065,47 @@ function _data_history($action, $resource, $uuid, $meta, $new_ls = null)
         $changed = array_values(array_diff($changed, ['salt'])); // written with every encrypted value
     }
     history_capture($action, $resource, $uuid, $old_ls, $changed);
+}
+
+/** Roles, sorted, so the same roles in another order or form are not a change. */
+function _data_account_roles($record)
+{
+    $roles = $record['roles'] ?? [];
+    $roles = is_array($roles) ? $roles : explode(',', (string)$roles);
+    $roles = array_values(array_filter(array_map('trim', array_map('strval', $roles)), 'strlen'));
+    sort($roles);
+    return implode(',', $roles);
+}
+
+/**
+ * A new or removed account, changed roles or a changed API access switch is a
+ * security event, whoever makes it and whether or not history is kept.
+ */
+function _data_account_security_log($action, $uuid, $new_ls)
+{
+    $old_ls = $action === 'create' ? null : json_decode((string)@file_get_contents(data_path('users', $uuid)), true);
+    $context = ['record_uuid' => $uuid, 'user_uuid' => (string)($_SESSION['user_uuid'] ?? '')]
+        + (PHP_SAPI === 'cli' ? ['method' => 'cli'] : []);
+    $events = [];
+    if ($action === 'create') {
+        $events['account.created'] = ['to' => _data_account_roles($new_ls)];
+    } elseif ($action === 'delete') {
+        $events['account.deleted'] = ['from' => _data_account_roles($old_ls)];
+    } elseif (is_array($old_ls) && is_array($new_ls)) {
+        if (_data_account_roles($old_ls) !== _data_account_roles($new_ls)) {
+            $events['account.roles_changed'] = ['from' => _data_account_roles($old_ls), 'to' => _data_account_roles($new_ls)];
+        }
+        $api = fn($record) => empty($record['api']['access']) ? 'off' : 'on';
+        if ($api($old_ls) !== $api($new_ls)) {
+            $events['account.api_access_changed'] = ['from' => $api($old_ls), 'to' => $api($new_ls)];
+        }
+    }
+    if ($events !== []) {
+        require_once __DIR__ . '/log.php';
+        foreach ($events as $event => $change) {
+            security_log($event, $change + $context);
+        }
+    }
 }
 
 /** Keeps every record of a resource that is about to be emptied or removed. */

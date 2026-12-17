@@ -6,7 +6,7 @@
  * Usage: php core/cli/nimbly.php stats:raw YYYY-MM-DD [--apache|--auth]
  *
  * --apache  The lines imported from the Apache log instead of the site's own.
- * --auth    The sign-ins, failed sign-ins and sign-outs of that day.
+ * --auth    The security events of that day: sign-ins, exports, imports, account changes.
  */
 
 require_once __DIR__ . '/cli_bootstrap.inc';

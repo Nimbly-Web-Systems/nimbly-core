@@ -15,7 +15,7 @@ $GLOBALS['SYSTEM'] = [
 
 function load_library($library)
 {
-    if (in_array($library, ['data', 'util', 'event', 'history'], true)) {
+    if (in_array($library, ['data', 'util', 'event', 'history', 'log', 'stats', 'env'], true)) {
         require_once dirname(__DIR__) . '/lib/' . $library . '.php';
     }
 }
