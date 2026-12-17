@@ -12,6 +12,7 @@ function maintenance_tasks(): array
         ['id' => 'history-prune', 'command' => 'history:prune --days=90', 'every_minutes' => 1440],
         ['id' => 'agent-prune', 'command' => 'agent:prune --days=30', 'every_minutes' => 1440],
         ['id' => 'stats-rollup', 'command' => 'stats:rollup', 'every_minutes' => 60],
+        ['id' => 'log-rotate', 'command' => 'log:rotate', 'every_minutes' => 1440],
     ];
 }
 

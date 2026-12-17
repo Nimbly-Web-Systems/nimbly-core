@@ -49,10 +49,10 @@ $entry = stats_request_entry([
     'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'Example.test', 'REQUEST_URI' => '/news?page=2',
     'REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'Agent', 'HTTP_ACCEPT_LANGUAGE' => 'nl-NL,nl;q=0.9,en;q=0.8',
     'REQUEST_TIME_FLOAT' => 1000.0,
-], ['Content-Type: application/json; charset=utf-8'], 404, 1000.25, 1);
+], ['Content-Type: application/json; charset=utf-8'], 404, 1000.25, 1, 'acc0unt');
 stats_assert($entry['p'] === '/news?page=2' && $entry['s'] === 404 && $entry['ms'] === 250, 'path, status and duration recorded');
 stats_assert($entry['ct'] === 'application/json' && $entry['al'] === 'nl-nl' && $entry['h'] === 'example.test', 'content type, language and host normalised');
-stats_assert($entry['u'] === 1 && $entry['ip'] === '203.0.113.9', 'user flag and ip recorded');
+stats_assert($entry['u'] === 1 && $entry['uid'] === 'acc0unt' && $entry['ip'] === '203.0.113.9', 'user flag, account and ip recorded');
 stats_assert($entry['t'] === gmdate('Y-m-d\\TH:i:s\\Z', 1000) && str_ends_with($entry['t'], 'Z'), 'time stored in UTC');
 stats_assert(stats_site_path('/nimbly-site/api/x?y=1', '/nimbly-site/') === '/api/x?y=1', 'path relative to base url');
 stats_assert(stats_site_path('/news', '/') === '/news' && stats_site_path('/other/x', '/nimbly-site/') === '/other/x', 'root and foreign paths unchanged');
@@ -114,6 +114,9 @@ stats_assert(filesize($tmp . '/overflow-2026-09-22.log') === 2, 'requests beyond
 file_put_contents($tmp . '/apache-2026-09-23.log', json_encode(stats_test_entry(['p' => '/app.css', 'ct' => 'text/css', 'al' => '', 'src' => 'apache'])) . "\n"
     . json_encode(stats_test_entry(['ip' => '203.0.113.2', 'ua' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1', 'p' => '/app.js', 'ct' => 'text/javascript', 'al' => '', 'src' => 'apache'])) . "\n");
 
+stats_auth_record('login.success', ['user_uuid' => 'acc0unt', 'method' => 'password', 'ip' => 'ignored'],
+    ['REMOTE_ADDR' => '203.0.113.7', 'HTTP_USER_AGENT' => 'Agent'], $tmp, (float)strtotime('2026-09-23T12:00:00Z'));
+
 $key = random_bytes(32);
 $archived = stats_rollup('2026-09-24', false, $tmp, $out, $key);
 stats_assert($archived === ['2026-09-22', '2026-09-23'], 'finished days archived, today kept running');
@@ -127,6 +130,9 @@ try {
 } catch (RuntimeException $e) {
 }
 stats_assert(is_file($out . '/raw/2026/2026-09-23.apache.log.gz.enc'), 'apache enrichment archived separately');
+$auth = iterator_to_array(stats_read_lines(stats_raw_path($out, '2026-09-23', 'auth'), $key), false);
+stats_assert(count($auth) === 1 && $auth[0]['event'] === 'login.success' && $auth[0]['user_uuid'] === 'acc0unt'
+    && $auth[0]['ip'] === '203.0.113.7' && !is_file($tmp . '/auth-2026-09-23.log'), 'sign-in archived encrypted with account and address');
 foreach (glob($out . '/{months,years}/*.json', GLOB_BRACE) as $json) {
     stats_assert(!str_contains(file_get_contents($json), '203.0.113'), 'no ip addresses outside the encrypted archive');
 }

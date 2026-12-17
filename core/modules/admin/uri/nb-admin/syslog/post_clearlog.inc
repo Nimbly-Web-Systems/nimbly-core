@@ -1,10 +1,8 @@
 <?php
 
-$file = $GLOBALS['SYSTEM']['file_base'] . 'ext/data/.tmp/logs/system.log';
-unlink($file);
-
 load_library('log');
-log_system('Cleared log file');
+log_rotate();
+log_system_event('system_log.cleared', ['user_uuid' => (string)($_SESSION['user_uuid'] ?? '')]);
 
 load_library('system-messages');
 system_message('Log cleared');

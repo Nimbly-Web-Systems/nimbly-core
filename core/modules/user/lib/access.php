@@ -189,13 +189,17 @@ function user_password_check($user_data, $password) {
     return true;
 }
 
-/** Records a login, failed login or logout in the system log: who, from where, with what. */
+/**
+ * Records a login, failed login or logout. The encrypted request archive gets
+ * who, when, from which address and browser; the system log, which admins read
+ * and can clear, gets the event and account only.
+ */
 function user_login_log($event, $context = []) {
-    load_library('log');
-    log_system_event($event, $context + [
-        'ip' => (string)($_SERVER['REMOTE_ADDR'] ?? ''),
-        'user_agent' => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300),
-    ]);
+    load_libraries(['log', 'stats']);
+    if (stats_enabled()) {
+        stats_auth_record($event, $context, $_SERVER);
+    }
+    log_system_event($event, $context);
 }
 
 function persist_login($email, $password) {

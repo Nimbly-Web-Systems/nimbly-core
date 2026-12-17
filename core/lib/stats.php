@@ -77,7 +77,7 @@ function stats_shutdown(): void
     try {
         $status = http_response_code();
         $entry = stats_request_entry($_SERVER, headers_list(), is_int($status) ? $status : 200,
-            microtime(true), stats_request_user());
+            microtime(true), stats_request_user(), stats_request_user_uuid());
         // The visitor has the response before the log line is written.
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
@@ -93,7 +93,13 @@ function stats_request_user(): int
     return is_array($roles) && $roles !== [] && empty($roles['anonymous']) ? 1 : 0;
 }
 
-function stats_request_entry(array $server, array $headers, int $status, float $now, int $user): array
+/** The signed-in account, so an archived request can be traced to it. */
+function stats_request_user_uuid(): string
+{
+    return stats_request_user() === 1 ? (string)($_SESSION['user_uuid'] ?? '') : '';
+}
+
+function stats_request_entry(array $server, array $headers, int $status, float $now, int $user, string $user_uuid = ''): array
 {
     $content_type = (string)ini_get('default_mimetype');
     foreach ($headers as $header) {
@@ -116,6 +122,7 @@ function stats_request_entry(array $server, array $headers, int $status, float $
         'ref' => substr((string)($server['HTTP_REFERER'] ?? ''), 0, 500),
         'al' => strtolower($language[1] ?? ''),
         'u' => $user,
+        'uid' => $user_uuid,
         'src' => 'app',
     ];
 }
@@ -133,6 +140,32 @@ function stats_site_path(string $request_uri, string $uri_base): string
  * Appends one line. Returns true when this request started a new day. Finished
  * days are rolled up by the scheduler (stats:rollup), never in a web request.
  */
+/**
+ * Sign-ins, failed sign-ins and sign-outs go to their own daily log, archived
+ * and encrypted with the requests as raw/YYYY/YYYY-MM-DD.auth.log.gz.enc.
+ * Nothing counts them; the archive is the record of who came in.
+ */
+function stats_auth_record(string $event, array $context, array $server, ?string $dir = null, ?float $now = null): void
+{
+    $dir ??= stats_tmp_dir();
+    $entry = ['t' => gmdate('Y-m-d\\TH:i:s\\Z', (int)($now ?? time())), 'event' => $event];
+    foreach (['user_uuid', 'by_user_uuid', 'method', 'reason'] as $key) {
+        if (isset($context[$key]) && is_scalar($context[$key]) && (string)$context[$key] !== '') {
+            $entry[$key] = (string)$context[$key];
+        }
+    }
+    $entry += [
+        'ip' => substr((string)($server['REMOTE_ADDR'] ?? ''), 0, 45),
+        'ua' => substr((string)($server['HTTP_USER_AGENT'] ?? ''), 0, 500),
+        'src' => 'auth',
+    ];
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    @file_put_contents($dir . '/auth-' . substr($entry['t'], 0, 10) . '.log', $line . "\n", FILE_APPEND | LOCK_EX);
+}
+
 function stats_record(array $entry, ?string $dir = null, ?int $max_bytes = null): bool
 {
     $dir ??= stats_tmp_dir();
@@ -170,7 +203,7 @@ function stats_rollup(?string $today = null, bool $rebuild = false, ?string $tmp
     try {
         $dates = [];
         foreach (glob($tmp_dir . '/*-*.log*') ?: [] as $file) {
-            if (preg_match('#/(running|overflow|apache)-(\d{4}-\d{2}-\d{2})\.log(\.\d+\.pending)?$#', $file, $match)
+            if (preg_match('#/(running|overflow|apache|auth)-(\d{4}-\d{2}-\d{2})\.log(\.\d+\.pending)?$#', $file, $match)
                 && $match[2] < $today) {
                 $dates[$match[2]] = true;
             }
@@ -201,7 +234,11 @@ function stats_rollup(?string $today = null, bool $rebuild = false, ?string $tmp
 
 function stats_raw_path(string $stats_dir, string $date, string $source): string
 {
-    $suffix = $source === 'apache' ? '.apache.log.gz.enc' : '.log.gz.enc';
+    $suffix = match ($source) {
+        'apache' => '.apache.log.gz.enc',
+        'auth' => '.auth.log.gz.enc',
+        default => '.log.gz.enc',
+    };
     return $stats_dir . '/raw/' . substr($date, 0, 4) . '/' . $date . $suffix;
 }
 
@@ -218,6 +255,7 @@ function stats_archive_day(string $date, string $tmp_dir, string $stats_dir, str
     stats_append_archive($running, stats_raw_path($stats_dir, $date, 'app'), $key);
     @unlink($tmp_dir . '/cache-' . $date . '.json');
     stats_append_archive($tmp_dir . '/apache-' . $date . '.log', stats_raw_path($stats_dir, $date, 'apache'), $key);
+    stats_append_archive($tmp_dir . '/auth-' . $date . '.log', stats_raw_path($stats_dir, $date, 'auth'), $key);
 }
 
 /**
