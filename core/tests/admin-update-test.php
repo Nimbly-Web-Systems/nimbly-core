@@ -35,7 +35,7 @@ $GLOBALS['SYSTEM'] = ['file_base' => $root, 'env_paths' => ['core'], 'modules' =
 $_SERVER['PEPPER'] = 'fixture-pepper';
 require $root . 'core/lib/find.php';
 // Libraries are found through file_base, so everything the routes need is loaded before it moves.
-foreach (['run', 'get', 'request-input', 'url-key', 'util', 'data', 'app-build'] as $library) {
+foreach (['run', 'get', 'request-input', 'url-key', 'util', 'data'] as $library) {
     load_library($library);
 }
 // The rights of the fixture user come with the request.

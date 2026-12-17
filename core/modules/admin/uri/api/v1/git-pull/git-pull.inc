@@ -31,8 +31,5 @@ function git_pull_sc() {
     $response['status'] .= implode("\n", $pull_output);
     $response['error'] = $pull_code !== 0;
 
-    load_library('app-build');
-    $response['assets_stale'] = app_build_stale();
-
     return json_encode($response);
 }
