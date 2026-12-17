@@ -189,43 +189,61 @@ function user_password_check($user_data, $password) {
     return true;
 }
 
+/** Records a login, failed login or logout in the system log: who, from where, with what. */
+function user_login_log($event, $context = []) {
+    load_library('log');
+    log_system_event($event, $context + [
+        'ip' => (string)($_SERVER['REMOTE_ADDR'] ?? ''),
+        'user_agent' => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300),
+    ]);
+}
+
 function persist_login($email, $password) {
     run_library('session');
     $user_data = find_user_by_email($email);
     if (empty($user_data) || empty($user_data['uuid'])) {
+        user_login_log('login.failed', ['reason' => 'unknown_account', 'method' => 'password']);
         return persist_login_error();
     }
+    $failed = ['user_uuid' => $user_data['uuid'], 'method' => 'password'];
     if (empty($user_data['salt']) || empty($user_data['password'])) {
+        user_login_log('login.failed', $failed + ['reason' => 'no_password']);
         return persist_login_error();
     }
+    $locked = count(user_login_failures($user_data['uuid'])) >= LOGIN_FAILURES_MAX;
     if (user_password_check($user_data, $password) !== true) {
-        //password fail
+        user_login_log('login.failed', $failed + ['reason' => $locked ? 'locked' : 'wrong_password']);
         return persist_login_error();
     } else if (_persist_user_roles($user_data['email'])) {
-        //login success
         _persist_user_features($user_data['email']);
         $_SESSION['username'] = $user_data['email'];
         $_SESSION['user_uuid'] = $user_data['uuid'];
         session_login_completed();
+        user_login_log('login.success', ['user_uuid' => $user_data['uuid'], 'method' => 'password']);
         return true;
     }
+    user_login_log('login.failed', $failed + ['reason' => 'no_roles']);
     return persist_login_error();
 }
 
+/** Logs in without a password: single sign-on, or a signed-in user acting as another account. */
 function persist_oauth_login($email) {
     run_library('session');
+    $by_user_uuid = (string)($_SESSION['user_uuid'] ?? '');
     $user_data = find_user_by_email($email);
     if (empty($user_data) || empty($user_data['uuid'])) {
+        user_login_log('login.failed', ['reason' => 'unknown_account', 'method' => 'direct', 'by_user_uuid' => $by_user_uuid]);
         return persist_login_error();
     }
     if (_persist_user_roles($user_data['email'])) {
-        //login success
         _persist_user_features($user_data['email']);
         $_SESSION['username'] = $user_data['email'];
         $_SESSION['user_uuid'] = $user_data['uuid'];
         session_login_completed();
+        user_login_log('login.success', ['user_uuid' => $user_data['uuid'], 'method' => 'direct', 'by_user_uuid' => $by_user_uuid]);
         return true;
     }
+    user_login_log('login.failed', ['user_uuid' => $user_data['uuid'], 'reason' => 'no_roles', 'method' => 'direct', 'by_user_uuid' => $by_user_uuid]);
     return persist_login_error();
 }
 

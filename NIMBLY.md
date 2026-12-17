@@ -1690,6 +1690,16 @@ as a legacy alias, but new documentation and scripts should use
 
 Every create, update and delete of a record by a logged-in user, an API user or the chat agent is kept: the record as it was before the change, who made the change, when, which fields changed, and for the chat agent the id of its run. A save that changes nothing is not kept, and neither is what the site writes by itself (scheduled tasks, webhooks, forms posted by visitors), except on `users`: every change to an account is kept, whoever makes it, so a helpdesk can tell a member when their password or email changed and how. A password reset or email confirmation through its link names the user; a reset request names nobody. Emptying or removing a resource keeps every record it held.
 
+Signing in and out is not a record change, so it goes to the system log (`ext/data/.tmp/logs/system.log`, shown at `/nb-admin/syslog`). Each line holds the time, the account's uuid, the IP address and the browser:
+
+```
+event=login.success {"user_uuid":"…","method":"password","ip":"…","user_agent":"…"}
+event=login.failed  {"reason":"wrong_password","user_uuid":"…","method":"password","ip":"…","user_agent":"…"}
+event=logout        {"user_uuid":"…","ip":"…","user_agent":"…"}
+```
+
+`method` is `password` for the login form, `api_token` for `/api/v1/auth/token`, and `direct` for `persist_oauth_login()`: a sign-in without a password, such as single sign-on or a signed-in user switching to another account. For `direct`, `by_user_uuid` names the account that was signed in before. `reason` on a failure is one of `unknown_account` (no uuid, and the typed email is not logged), `wrong_password`, `locked` (too many wrong passwords from that address), `no_password`, `no_roles` or `no_api_access`. A session that ends by idle expiry leaves no `logout` line.
+
 In the admin:
 
 - The action panel beside a record shows its latest changes; a record without changes says so. The block appears wherever a screen renders `[#resource-record-actions#]`. A resource adds its own entries to the panel: see Record actions.

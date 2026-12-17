@@ -22,23 +22,30 @@ function api_token_post() {
     $email = trim((string)$data['email']);
     run_library('session');
     $user_data = find_user_by_email($email);
+    load_library('access');
     if (empty($user_data) || empty($user_data['uuid'])) {
+        user_login_log('login.failed', ['reason' => 'unknown_account', 'method' => 'api_token']);
         return json_result(['message' => 'ACCESS_DENIED'], 403);
     }
+    $failed = ['user_uuid' => $user_data['uuid'], 'method' => 'api_token'];
     if (!isset($user_data['api']) || empty($user_data['api']['access'])) {
+        user_login_log('login.failed', $failed + ['reason' => 'no_api_access']);
         return json_result(['message' => 'ACCESS_DENIED'], 403);
     }
     if (empty($user_data['salt']) || empty($user_data['password'])) {
+        user_login_log('login.failed', $failed + ['reason' => 'no_password']);
         return json_result(['message' => 'ACCESS_DENIED'], 403);
     }
 
     // 3. authenticate user
-    load_library('access');
+    $locked = count(user_login_failures($user_data['uuid'])) >= LOGIN_FAILURES_MAX;
     if (user_password_check($user_data, $data['password']) !== true) {
+        user_login_log('login.failed', $failed + ['reason' => $locked ? 'locked' : 'wrong_password']);
         return json_result(['message' => 'INVALID_CREDENTIALS'], 401);
     } 
     run_library('session');
     if (!_persist_user_roles($user_data['email'])) {
+        user_login_log('login.failed', $failed + ['reason' => 'no_roles']);
         return json_result(['message' => 'INVALID_CREDENTIALS'], 401);
     }
 
@@ -62,6 +69,7 @@ function api_token_post() {
      data_without_history(fn() => data_update('users', $user_data['uuid'], ['api' =>
         ['access' => true, 'token' => $token, 'created' => $created, 'expires' => $expires]
     ]));
+     user_login_log('login.success', ['user_uuid' => $user_data['uuid'], 'method' => 'api_token']);
      return json_result([
          'token' => $token,  
          'token_created' => $created,  
