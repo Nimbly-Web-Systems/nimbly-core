@@ -183,7 +183,9 @@ nb_edit.enable_img = function (eimg) {
     eimg.setAttribute('data-nb-edit-img-value', img_uuid);
     if (eimg.querySelectorAll('button[data-nb-open-media-modal]').length === 0) {
         eimg.insertAdjacentHTML('beforeend', document.getElementById('nb_edit_img_btn').innerHTML);
-        eimg.querySelector('button[data-nb-open-media-modal]').addEventListener('click', function () {
+        eimg.querySelector('button[data-nb-open-media-modal]').addEventListener('click', function (e) {
+            // an image inside a link: choosing a new one must not follow the link
+            e.preventDefault();
             nb.media_alpine.mode = 'select';
             nb.media_alpine.filter(['img', 'svg']);
             nb.media_alpine.reset_tab();
