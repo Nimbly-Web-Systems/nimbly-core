@@ -346,6 +346,19 @@ Shortcodes can be nested — any parameter value or shortcode name can itself co
 [#get data.users.[#get selected-id#]#]
 ```
 
+Mind the order on one line: a shortcode with a nested shortcode runs only after the rest of its line has run. So a call that sets a variable with a nested value must stand on its own line, before the line that uses the variable. Here `[#repeat#]` runs first and finds nothing:
+
+```
+<div>[#data cases filter=slug:[#get record.slug#] limit=1 var=hero_case#][#repeat hero_case tpl=card#]</div>
+```
+
+Put the `[#data#]` call on a line of its own above, and the repeat finds the record:
+
+```
+[#data cases filter=slug:[#get record.slug#] limit=1 var=hero_case#]
+<div>[#repeat hero_case tpl=card#]</div>
+```
+
 This also works inside `tpl=` parameters and shortcode names, which lets you **compose template names dynamically**:
 
 ```
