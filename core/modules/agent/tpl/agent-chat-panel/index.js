@@ -87,8 +87,14 @@ function agent_chat_widget(nimblybar_side) {
         },
         button_size() { return this.$refs.button?.offsetWidth || 64; },
         button_rect() {
-            if (!this.place) return this.$refs.button?.getBoundingClientRect() || { top: 0, bottom: 0, left: 0 };
             const size = this.button_size();
+            if (!this.place) {
+                // Its corner (bottom-20 / md:bottom-4, left-4 / right-4), worked out from the window size:
+                // measuring the button reads 0 while x-cloak still hides it, and that panel height then sticks.
+                const bottom = this.view.height - (this.phone ? 80 : 16);
+                const left = this.side === "left" ? 16 : this.view.width - 16 - size;
+                return { left, top: bottom - size, right: left + size, bottom };
+            }
             const a = this.area();
             const left = Math.max(a.left, Math.min(this.place.x * this.view.width, a.right - size));
             const top = Math.max(8, Math.min(this.place.y * this.view.height, a.bottom - size));
