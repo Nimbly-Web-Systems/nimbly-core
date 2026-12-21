@@ -490,7 +490,7 @@ var nb_media_library = {
     delete_file(uuid) {
         nb.api.delete(nb.base_url + "/api/v1/.files/" + uuid).then((data) => {
             if (data.success) {
-                nb.notify(nb.text.file_deleted);
+                nb.notify(nb.text.file_deleted, { type: "success" });
                 this.file_info = null;
                 this.unfiltered = this.unfiltered.filter((file) => {
                     return file.uuid !== uuid;

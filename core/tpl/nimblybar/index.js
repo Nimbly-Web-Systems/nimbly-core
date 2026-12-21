@@ -285,7 +285,7 @@ const alpine_modal_settings = function () {
         .put(nb.base_url + "/api/v1/.config/" + this.page_id, this.settings)
         .then((data) => {
           if (data.success) {
-            nb.notify(nb.text.saved);
+            nb.notify(nb.text.saved, { type: "success" });
             nb.modal.close("nb-modal-settings");
           } else {
             nb.notify(data.message);

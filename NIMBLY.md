@@ -1099,6 +1099,13 @@ A second parameter also sends long-lived cache headers (`Cache-Control: private`
 #### `[#system-messages#]`
 Renders any queued system messages (set server-side via the session). Use in the HTML template or layout to display flash messages.
 
+On the page, `core/tpl/html/callouts.tpl` shows the queued message as a notice, and `nb.notify(msg, opts)` adds one from JavaScript. Notices are daisyUI `alert`s in a `toast` at the top centre; several stack. Each closes itself after `opts.seconds` (default `nb.notify.seconds`, 4), with a bar along the bottom running down the time. Hovering pauses the bar, clicking the notice keeps it open, and its close button removes it at any time. `opts.type` is `success`, `error`, `warning` or `info`; without it the notice is neutral. `nb.hide_notification()` removes all notices.
+
+```js
+nb.notify(nb.text.saved, { type: 'success' });
+nb.notify(data.message, { type: 'error', seconds: 8 });
+```
+
 #### `[#empty-img#]`
 Outputs a 1×1 transparent GIF as a data URI. Use as a placeholder `src` before a real image is set.
 

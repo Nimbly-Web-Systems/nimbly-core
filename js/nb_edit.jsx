@@ -530,12 +530,12 @@ nb_edit.save_resource = function (ed) {
     }
     nb.api.put(api_url, data).then(d1 => {
         if (d1.success) {
-            nb.notify(nb.text.saved);
+            nb.notify(nb.text.saved, { type: "success" });
         } else if (d1.code === 404) {
             // create resource
             nb.api.post(api_url, data).then(d2 => {
                 if (d2.success) {
-                    nb.notify(nb.text.saved);
+                    nb.notify(nb.text.saved, { type: "success" });
                 } else {
                     nb.notify(d2.message);
                 }

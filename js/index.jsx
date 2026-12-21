@@ -25,19 +25,44 @@ window.nb.edit.init();
 window.nb.embed.init();
 window.nb.upload.init();
 
-window.nb.notify = function (msg) {
-    const el = document.getElementById('nb-system-messages');
-    el.querySelector('p').innerHTML = msg;
-    el.classList.remove('hidden');
+const nb_notice_types = { success: 'alert-success', error: 'alert-error', warning: 'alert-warning', info: 'alert-info' };
+
+// Shows a notice that closes itself after opts.seconds (default nb.notify.seconds).
+// Clicking the notice keeps it open; the close button removes it at any time.
+window.nb.notify = function (msg, opts = {}) {
+    const box = document.getElementById('nb-system-messages');
+    const tpl = document.getElementById('nb-notice-tpl');
+    if (!box || !tpl) {
+        return null;
+    }
+    const notice = tpl.content.firstElementChild.cloneNode(true);
+    notice.querySelector('.nb-notice-text').innerHTML = msg;
+    if (nb_notice_types[opts.type]) {
+        notice.classList.add(nb_notice_types[opts.type]);
+    }
+    notice.style.setProperty('--nb-notice-seconds', (opts.seconds ?? nb.notify.seconds) + 's');
+    notice.addEventListener('click', () => notice.classList.add('is-pinned'));
+    notice.querySelector('.nb-notice-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        notice.remove();
+    });
+    notice.querySelector('.nb-notice-bar').addEventListener('animationend', () => notice.remove());
+    box.append(notice);
+    return notice;
 }
+window.nb.notify.seconds = 4;
 
 window.nb.system_message = function (msg) {
     return nb.api.post(nb.base_url + '/api/v1/session', { "system_message": msg });
 }
 
 window.nb.hide_notification = function () {
-    const el = document.getElementById('nb-system-messages');
-    el.classList.add('hidden');
+    document.querySelectorAll('#nb-system-messages .nb-notice').forEach(notice => notice.remove());
+}
+
+const nb_server_message = document.getElementById('nb-system-message-text');
+if (nb_server_message && nb_server_message.innerHTML.trim() !== '') {
+    nb.notify(nb_server_message.innerHTML.trim());
 }
 
 window.nb.modal = {

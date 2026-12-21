@@ -165,7 +165,7 @@ document.addEventListener("alpine:init", () => {
                 this.original = JSON.stringify(saved.items);
                 this.revision = saved._revision;
                 this.busy = false;
-                nb.notify(nb.text.saved);
+                nb.notify(nb.text.saved, { type: "success" });
                 return true;
             }).catch(error => fail(error && (error.data || error)));
         },

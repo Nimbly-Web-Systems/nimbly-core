@@ -71,7 +71,7 @@ nb_upload.upload = function (file, elem, opts = {}) {
                 // proxies may answer with an HTML error page
                 res = { success: false, message: xhr.status === 413 ? 'UPLOAD_TOO_LARGE' : 'UPLOAD_FAILED' };
             }
-            if (!opts.quiet) nb.notify(res.success ? nb.text.file_added : res.message);
+            if (!opts.quiet) nb.notify(res.success ? nb.text.file_added : res.message, { type: res.success ? "success" : "error" });
             if (elem?.dataset.nbUpload) {
                 const event = new CustomEvent('nb_upload_ready', { scope: elem.dataset.nbUpload, detail: res});
                 document.dispatchEvent(event);
