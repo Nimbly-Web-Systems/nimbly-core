@@ -29,7 +29,7 @@ if (!empty($loggedin_user['email'])) {
 }
 
 load_library('set');
-set_variable('username', $user['name']);
+set_variable('username', $user['name'] ?? $user['email']);
 set_variable('useruuid', $uuid);
 set_variable('password_reset_token', $key);
 

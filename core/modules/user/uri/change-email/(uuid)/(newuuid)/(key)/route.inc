@@ -18,6 +18,6 @@ session_initialize();
 load_library('set');
 set_variable('old_email', $user['old_email']);
 set_variable('new_email', $user['email']);
-set_variable('name', $user['name']);
+set_variable('name', $user['name'] ?? $user['email']);
 
 router_accept();
