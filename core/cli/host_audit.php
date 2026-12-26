@@ -170,7 +170,8 @@ function host_sites_main(array $argv): void
  * Every Nimbly checkout Apache serves: at a host's root, or under an Alias.
  * An Alias outside any host belongs to the server's own host, the first one
  * whose root is not a Nimbly checkout. A folder this user may not look into
- * is kept as a candidate ('seen' false); its home page then tells.
+ * is kept as a candidate ('seen' false); its home page then tells. A closed
+ * folder on a host without https, like the server's default page, is no site.
  */
 function host_sites_discover(string $sites_enabled): array
 {
@@ -179,6 +180,7 @@ function host_sites_discover(string $sites_enabled): array
     $is_closed = fn (string $path): bool => $path !== '' && !is_readable($path);
     $hosts = [];
     $aliases = [];
+    $https = [];
     foreach (glob(rtrim($sites_enabled, '/') . '/*') ?: [] as $config_path) {
         if (!is_file($config_path)) {
             continue;
@@ -187,10 +189,13 @@ function host_sites_discover(string $sites_enabled): array
         foreach (file($config_path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
             $line = trim(preg_replace('/\s+#.*$/', '', $line) ?? $line);
             if (preg_match('/^<VirtualHost\b/i', $line)) {
-                $host = ['name' => '', 'root' => '', 'aliases' => []];
+                $host = ['name' => '', 'root' => '', 'aliases' => [], 'https' => (bool)preg_match('/:443\b/', $line)];
             } elseif (preg_match('/^<\/VirtualHost>/i', $line)) {
                 if ($host !== null && $host['name'] !== '') {
                     $hosts[] = $host;
+                    if ($host['https']) {
+                        $https[$host['name']] = true;
+                    }
                 }
                 $host = null;
             } elseif ($host !== null && preg_match('/^ServerName\s+(\S+)/i', $line, $match)) {
@@ -214,7 +219,7 @@ function host_sites_discover(string $sites_enabled): array
             $own_host = $host['name'];
         }
         foreach (['' => $host['root']] + $host['aliases'] as $alias => $path) {
-            if ($is_checkout($path) || $is_closed($path)) {
+            if ($is_checkout($path) || (isset($https[$host['name']]) && $is_closed($path))) {
                 $sites[$path] ??= ['url' => 'https://' . $host['name'] . ($alias === '' ? '' : '/' . $alias), 'path' => $path, 'seen' => $is_checkout($path)];
             }
         }
@@ -231,7 +236,8 @@ function host_sites_discover(string $sites_enabled): array
 /**
  * Requests one site's pages over the loopback address and judges the answers.
  * Without the right to read the checkout, the stylesheet version is taken from
- * the home page; null when such a folder turns out not to be a Nimbly site.
+ * the home page; null when such a folder turns out not to be a Nimbly site, or
+ * its home page forwards to another host.
  */
 function host_sites_check(string $url, string $path, bool $seen = true): ?array
 {
@@ -243,19 +249,20 @@ function host_sites_check(string $url, string $path, bool $seen = true): ?array
         $result = host_audit_run_command([
             'curl', '-s', '-L', '--max-time', '20', '-o', $body_path,
             '--resolve', $host . ':443:127.0.0.1', '--resolve', $host . ':80:127.0.0.1',
-            '-w', '%{http_code}:%{size_download}', $url . $request_path,
+            '-w', '%{http_code}:%{size_download}:%{url_effective}', $url . $request_path,
         ], 25);
-        $tail = explode(':', trim($result['stdout']));
+        $tail = explode(':', trim($result['stdout']), 3);
         return [
             'status' => (int)($tail[0] ?? 0),
             'size' => (int)($tail[1] ?? 0),
+            'host' => (string)parse_url($tail[2] ?? '', PHP_URL_HOST),
             'body' => in_array($request_path, ['/', '/robots.txt'], true) ? (string)@file_get_contents($body_path) : '',
         ];
     };
 
     $answers = ['/' => $fetch('/')];
     $is_nimbly = str_contains($answers['/']['body'], '<meta name="generator" content="Nimbly">');
-    if (!$seen && $answers['/']['status'] === 200 && !$is_nimbly) {
+    if (!$seen && $answers['/']['status'] === 200 && (!$is_nimbly || !host_sites_same_host($host, $answers['/']['host']))) {
         @unlink($body_path);
         return null;
     }
@@ -274,10 +281,17 @@ function host_sites_check(string $url, string $path, bool $seen = true): ?array
 
     $failures = host_sites_failures($answers, $version);
     foreach ($answers as $name => $answer) {
-        unset($answers[$name]['body']);
+        unset($answers[$name]['body'], $answers[$name]['host']);
     }
     unset($answers['/robots.txt']);
     return ['url' => $url, 'path' => $path, 'version' => $version, 'answers' => $answers, 'failures' => $failures, 'ok' => empty($failures)];
+}
+
+/** The same host, with or without www. */
+function host_sites_same_host(string $one, string $two): bool
+{
+    $bare = fn (string $host): string => preg_replace('/^www\./', '', strtolower($host));
+    return $bare($one) === $bare($two);
 }
 
 /** What is wrong with a site's answers; empty when all is well. Needs the bodies of / and /robots.txt. */

@@ -706,12 +706,26 @@ if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
     // a folder this user may not look into stays a candidate
     mkdir($sites_fixture . '/www/closed/core/lib', 0755, true);
     file_put_contents($sites_fixture . '/sites-enabled/closed.conf', "Alias /closed/ \"{$sites_fixture}/www/closed/\"\n");
+    foreach (['default.example' => 80, 'site.example' => 443] as $name => $port) {
+        mkdir($sites_fixture . '/www/' . $name);
+        chmod($sites_fixture . '/www/' . $name, 0000);
+        file_put_contents($sites_fixture . '/sites-enabled/' . $name . '.conf', implode("\n", [
+            "<VirtualHost *:{$port}>", "  ServerName {$name}", "  DocumentRoot {$sites_fixture}/www/{$name}", '</VirtualHost>',
+        ]));
+    }
     chmod($sites_fixture . '/www/closed', 0000);
+    $urls = array_column(host_sites_discover($sites_fixture . '/sites-enabled'), 'url');
     $closed = array_values(array_filter(host_sites_discover($sites_fixture . '/sites-enabled'), fn ($site) => str_ends_with($site['url'], '/closed')));
     chmod($sites_fixture . '/www/closed', 0755);
+    chmod($sites_fixture . '/www/default.example', 0755);
+    chmod($sites_fixture . '/www/site.example', 0755);
+    audit_assert(in_array('https://site.example', $urls, true) && !in_array('https://default.example', $urls, true),
+        'a closed folder is a candidate on an https host, not on the default host without https');
     audit_assert(count($closed) === 1 && $closed[0]['seen'] === false, 'a folder it may not read is a candidate, not seen');
 }
 audit_remove_fixture($sites_fixture);
+audit_assert(host_sites_same_host('one.example', 'WWW.one.example') && !host_sites_same_host('old.example', 'one.example'),
+    'a home page on www is the same site, one on another host is not');
 
 $good_answers = [
     '/' => ['status' => 200, 'size' => 900, 'body' => '<link rel="stylesheet" href="/app.css?v=abc123">'],
