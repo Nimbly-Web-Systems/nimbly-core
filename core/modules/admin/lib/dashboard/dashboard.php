@@ -122,7 +122,7 @@ function dashboard_system_status_item(): string
     $ram_free = (int)($mem['MemAvailable'] ?? 0);
     $disk_free = disk_space_free_sc();
 
-    $ram_ok = $ram_free >= 1 * 1024 * 1024 * 1024;
+    $ram_ok = $ram_free >= 0.15 * (int)($mem['MemTotal'] ?? 0);
     $disk_ok = $disk_free >= 500 * 1024 * 1024;
     $ok = $ram_ok && $disk_ok;
 
